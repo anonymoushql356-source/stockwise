@@ -1,6 +1,37 @@
 {
   "version": 2,
-  "groups": {},
+  "groups": {
+    "models": {
+      "name": "Models",
+      "order": 10
+    },
+    "sharing-artwork": {
+      "name": "Sharing Artwork",
+      "order": 20
+    }
+  },
   "bundles": {},
-  "assets": {}
+  "assets": {
+    "assets/models/wafer-inspection-module.glb": {
+      "path": "/manus-storage/game/sha256/05ac713cfddd33d79cd34afb6496281446e4b24da7d21c07ccde126f9334330c.glb",
+      "sha256": "sha256:05ac713cfddd33d79cd34afb6496281446e4b24da7d21c07ccde126f9334330c",
+      "size": 622960,
+      "assetType": "model",
+      "groupId": "models"
+    },
+    "assets/share/favicon.png": {
+      "path": "/manus-storage/game/sha256/9c969127c168824ff032f5cec7d899d7346a889d7d538f594c7bd6b37ed32b39.png",
+      "sha256": "sha256:9c969127c168824ff032f5cec7d899d7346a889d7d538f594c7bd6b37ed32b39",
+      "size": 2542,
+      "assetType": "image",
+      "groupId": "sharing-artwork"
+    },
+    "assets/share/og.png": {
+      "path": "/manus-storage/game/sha256/b4ecc16721e5a5d0bf0f849c96357bbf6b26a52542ea9d0995f77663a4f8b6f7.png",
+      "sha256": "sha256:b4ecc16721e5a5d0bf0f849c96357bbf6b26a52542ea9d0995f77663a4f8b6f7",
+      "size": 5841969,
+      "assetType": "image",
+      "groupId": "sharing-artwork"
+    }
+  }
 }

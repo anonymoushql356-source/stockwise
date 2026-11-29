@@ -1,0 +1,216 @@
+import type { I18n } from '../engine/i18n'
+import type { Input } from '../engine/input'
+import type { SaveData, SaveStore } from '../engine/save'
+import { currentStage, formatMoney, STAGES, type CompanyState, type DecisionId } from '../game/ceo-rules'
+import type { CeoMode } from '../game/ceo-game'
+
+export type CeoUiActions = {
+  play(): void
+  pause(): void
+  resume(): void
+  quit(): void
+  reset(): void
+  commit(): void
+  selectDecision(decision: DecisionId): void
+  settings(patch: Partial<SaveData>): void
+}
+
+export type CeoScreen = 'boot' | 'title' | 'hud' | 'pause' | 'settings'
+
+const DECISIONS: Array<{ id: DecisionId; titleKey: string; copyKey: string; color: string }> = [
+  { id: 'precision', titleKey: 'decision.precision', copyKey: 'decision.precision.copy', color: '#82A9FF' },
+  { id: 'volume', titleKey: 'decision.volume', copyKey: 'decision.volume.copy', color: '#F2B84B' },
+  { id: 'resilience', titleKey: 'decision.resilience', copyKey: 'decision.resilience.copy', color: '#4ED8D0' },
+]
+
+export class CeoUi {
+  screen: CeoScreen = 'boot'
+  private readonly root: HTMLElement
+  private currentState?: CompanyState
+  private currentMode: CeoMode = 'attract'
+  private renderedState?: CompanyState
+  private renderedDecision: DecisionId = 'precision'
+  private previousScreen: CeoScreen = 'pause'
+  private noticeTimer = 0
+
+  constructor(
+    private readonly i18n: I18n,
+    private readonly save: SaveStore,
+    private readonly input: Input,
+    private readonly actions: CeoUiActions,
+  ) {
+    this.root = document.getElementById('ui')!
+    this.root.innerHTML = this.template()
+    this.root.addEventListener('click', event => this.onClick(event))
+    this.root.addEventListener('input', event => this.onInput(event))
+    window.addEventListener('keydown', event => this.onKey(event))
+    i18n.onChange(() => this.translate())
+    this.refreshSettings()
+    this.translate()
+  }
+
+  show(screen: CeoScreen): void {
+    this.screen = screen
+    this.root.dataset.activeScreen = screen
+    for (const section of this.root.querySelectorAll<HTMLElement>('[data-screen]')) {
+      const active = section.dataset.screen === screen || (screen === 'pause' && section.dataset.screen === 'hud') || (screen === 'settings' && this.previousScreen === 'pause' && section.dataset.screen === 'pause')
+      section.classList.toggle('is-active', active)
+      section.setAttribute('aria-hidden', String(!active))
+    }
+    if (screen === 'title') this.root.querySelector<HTMLElement>('.title-stage')!.textContent = this.i18n.t('title.stage')
+    requestAnimationFrame(() => {
+      const first = this.root.querySelector<HTMLElement>(`[data-screen="${screen}"] [data-nav]:not(.is-hidden)`)
+      if (first && this.input.method !== 'touch') first.focus({ preventScroll: true })
+    })
+  }
+
+  setBootProgress(value: number): void {
+    const bar = this.root.querySelector<HTMLElement>('.boot-bar i')
+    if (bar) bar.style.transform = `scaleX(${Math.max(0.05, Math.min(1, value))})`
+  }
+
+  update(state: CompanyState, mode: CeoMode, selectedDecision: DecisionId): void {
+    this.currentState = state
+    this.currentMode = mode
+    if (state !== this.renderedState || selectedDecision !== this.renderedDecision) {
+      this.renderedState = state
+      this.renderedDecision = selectedDecision
+      this.renderState(state, selectedDecision)
+    }
+  }
+
+  notify(key: string): void {
+    const text = this.i18n.t(key)
+    const banner = this.root.querySelector<HTMLElement>('.notice')!
+    banner.textContent = text
+    banner.classList.remove('show')
+    void banner.offsetWidth
+    banner.classList.add('show')
+    const live = this.root.querySelector<HTMLElement>('.live-event')!
+    live.textContent = text
+    this.noticeTimer = 4
+  }
+
+  frame(dt: number): void {
+    if (this.noticeTimer > 0) {
+      this.noticeTimer -= dt
+      if (this.noticeTimer <= 0) this.root.querySelector('.notice')?.classList.remove('show')
+    }
+    if (this.currentState && this.currentMode === 'ended') this.root.querySelector('.run-state')!.textContent = this.i18n.t(this.currentState.phase === 'won' ? 'results.won' : 'results.lost')
+  }
+
+  private renderState(state: CompanyState, selected: DecisionId): void {
+    const stage = currentStage(state)
+    this.setText('[data-slot="quarter"]', `Q${state.quarter}`)
+    this.setText('[data-slot="stage"]', this.i18n.t(stage.nameKey))
+    this.setText('[data-slot="node"]', stage.node)
+    this.setText('[data-slot="cash"]', formatMoney(state.cash))
+    this.setText('[data-slot="valuation"]', formatMoney(state.valuation))
+    this.setText('[data-slot="share"]', `${state.marketShare}%`)
+    this.setText('[data-slot="rival"]', `${state.rivalLead} pts`)
+    this.setText('[data-slot="research"]', `${state.research}%`)
+    this.setText('[data-slot="capacity"]', `${state.capacity}%`)
+    this.setText('[data-slot="quality"]', `${state.quality}%`)
+    this.setText('[data-slot="supply"]', `${state.supply}%`)
+    this.setText('[data-slot="reputation"]', `${state.reputation}%`)
+    this.setText('[data-slot="momentum"]', state.momentum > 0 ? `+${state.momentum}` : '—')
+    this.setText('[data-slot="target"]', `${stage.targetShare}% / ${stage.targetResearch}%`)
+    const healthValues = [state.research, state.capacity, state.quality, state.supply, state.reputation]
+    for (const [index, value] of healthValues.entries()) this.root.querySelector<HTMLElement>(`.health-list > div:nth-child(${index + 1}) i`)?.style.setProperty('--value', `${value}%`)
+    this.root.querySelector<HTMLElement>('.cash-card')?.classList.toggle('is-danger', state.cash < 3000)
+    this.root.querySelector<HTMLElement>('.rival-card')?.classList.toggle('is-danger', state.rivalLead >= 18)
+    this.renderStageRail(state)
+    this.renderChart(state)
+    this.renderLogs(state)
+    for (const decision of DECISIONS) {
+      const card = this.root.querySelector<HTMLElement>(`[data-decision="${decision.id}"]`)
+      card?.classList.toggle('is-selected', decision.id === selected)
+      card?.setAttribute('aria-pressed', String(decision.id === selected))
+    }
+    const commit = this.root.querySelector<HTMLButtonElement>('[data-action="commit"]')!
+    commit.disabled = state.phase !== 'active'
+    commit.textContent = this.i18n.t(state.phase === 'active' ? 'hud.commit' : state.phase === 'won' ? 'results.won' : 'results.lost')
+    this.root.querySelector<HTMLElement>('.run-state')!.textContent = this.i18n.t(state.phase === 'active' ? 'hud.live' : state.phase === 'won' ? 'results.won' : 'results.lost')
+  }
+
+  private renderStageRail(state: CompanyState): void {
+    const rail = this.root.querySelector<HTMLElement>('.stage-rail')!
+    rail.innerHTML = STAGES.map((stage, index) => `<div class="stage-node ${index < state.stageIndex ? 'is-done' : ''} ${index === state.stageIndex ? 'is-current' : ''}" style="--accent:${stage.accent}"><span>${index + 1}</span><b>${this.i18n.t(stage.nameKey)}</b><small>${stage.node}</small></div>`).join('')
+  }
+
+  private renderChart(state: CompanyState): void {
+    const chart = this.root.querySelector<HTMLElement>('.share-chart')!
+    const max = Math.max(20, ...state.history)
+    chart.innerHTML = state.history.map((value, index) => `<i style="height:${Math.max(10, (value / max) * 100)}%;opacity:${0.35 + index / state.history.length * 0.65}" title="${value}%"></i>`).join('')
+  }
+
+  private renderLogs(state: CompanyState): void {
+    const log = this.root.querySelector<HTMLElement>('.event-log')!
+    log.innerHTML = state.logs.map((key, index) => `<li class="${index === 0 ? 'is-new' : ''}"><span>${String(index + 1).padStart(2, '0')}</span><p>${this.i18n.t(key)}</p></li>`).join('')
+  }
+
+  private onClick(event: MouseEvent): void {
+    const target = (event.target as HTMLElement).closest<HTMLElement>('[data-action], [data-decision]')
+    if (!target) return
+    const decision = target.dataset.decision as DecisionId | undefined
+    if (decision) {
+      this.actions.selectDecision(decision)
+      return
+    }
+    const action = target.dataset.action
+    if (action === 'play') { this.actions.play(); this.show('hud') }
+    else if (action === 'pause') { this.actions.pause(); this.show('pause') }
+    else if (action === 'resume') { this.actions.resume(); this.show('hud') }
+    else if (action === 'commit') this.actions.commit()
+    else if (action === 'quit') { this.actions.quit(); this.show('title') }
+    else if (action === 'reset') { this.actions.reset(); this.show('title') }
+    else if (action === 'settings') { this.previousScreen = this.screen; this.show('settings') }
+    else if (action === 'back') this.show(this.previousScreen)
+  }
+
+  private onInput(event: Event): void {
+    const input = event.target as HTMLInputElement
+    if (input.type === 'range') this.actions.settings({ [input.name]: Number(input.value) } as Partial<SaveData>)
+  }
+
+  private onKey(event: KeyboardEvent): void {
+    if (event.code !== 'Escape' || this.screen === 'title' || this.screen === 'boot') return
+    if (this.screen === 'settings') { this.show(this.previousScreen); return }
+    if (this.screen === 'pause') { this.actions.resume(); this.show('hud') }
+  }
+
+  refreshSettings(): void {
+    const d = this.save.data
+    for (const name of ['musicVolume', 'sfxVolume', 'sensitivity']) {
+      const input = this.root.querySelector<HTMLInputElement>(`[name="${name}"]`)
+      if (input) input.value = String(d[name as keyof SaveData])
+    }
+    for (const button of this.root.querySelectorAll<HTMLButtonElement>('.seg button')) {
+      const key = button.parentElement?.dataset.setting as 'quality' | 'locale'
+      button.setAttribute('aria-pressed', String(button.dataset.value === (key === 'quality' ? d.quality : this.i18n.locale)))
+    }
+    const reduced = this.root.querySelector<HTMLButtonElement>('[data-setting="reducedMotion"]')
+    reduced?.setAttribute('aria-pressed', String(d.reducedMotion))
+  }
+
+  private translate(): void {
+    for (const element of this.root.querySelectorAll<HTMLElement>('[data-i18n]')) element.textContent = this.i18n.t(element.dataset.i18n!)
+    document.title = this.i18n.t('game.title')
+    this.refreshSettings()
+    if (this.currentState) this.renderState(this.currentState, this.renderedDecision)
+  }
+
+  private setText(selector: string, value: string): void {
+    const element = this.root.querySelector<HTMLElement>(selector)
+    if (element && element.textContent !== value) element.textContent = value
+  }
+
+  private template(): string {
+    return /* html */ `
+<section class="screen screen-boot is-active" data-screen="boot"><div class="boot-mark">SC</div><div class="boot-logo" data-i18n="game.title"></div><div class="boot-bar"><i></i></div><div class="boot-label" data-i18n="boot.loading"></div></section>
+<section class="screen screen-title" data-screen="title"><div class="title-grid"></div><div class="title-block"><div class="brand-lockup"><span class="brand-mark">SC</span><div><h1 data-i18n="game.title"></h1><small data-i18n="game.kicker"></small></div></div><p class="tagline" data-i18n="game.tagline"></p><p class="title-stage"></p><nav class="menu"><button data-nav class="btn btn-primary" data-action="play" data-i18n="menu.start"></button><button data-nav class="btn" data-action="settings" data-i18n="menu.settings"></button></nav></div><div class="title-note" data-i18n="title.note"></div><footer class="bottom-bar"><span data-i18n="title.footer"></span><span>v0.1 / FOUNDATION BUILD</span></footer></section>
+<section class="screen screen-hud" data-screen="hud"><div class="telemetry"><div class="telemetry-brand"><span class="brand-mark small">SC</span><div><b data-i18n="game.title"></b><small data-i18n="hud.command"></small></div></div><div class="telemetry-item"><span data-i18n="hud.quarter"></span><b data-slot="quarter"></b></div><div class="telemetry-item"><span data-i18n="hud.stage"></span><b data-slot="stage"></b></div><div class="telemetry-item"><span data-i18n="hud.node"></span><b data-slot="node"></b></div><button class="icon-btn" data-action="pause" data-i18n="menu.pause"></button></div><main class="command-layout"><aside class="decision-rail"><div class="eyebrow" data-i18n="hud.nextDecision"></div><h2 data-i18n="hud.choose"></h2><p class="rail-copy" data-i18n="hud.chooseCopy"></p><div class="decision-cards">${DECISIONS.map(decision => `<button data-nav class="decision-card" data-decision="${decision.id}" aria-pressed="false" style="--decision-accent:${decision.color}"><span class="decision-index">0${DECISIONS.indexOf(decision) + 1}</span><strong data-i18n="${decision.titleKey}"></strong><small data-i18n="${decision.copyKey}"></small><i></i></button>`).join('')}</div><button data-nav class="btn btn-commit" data-action="commit"></button><div class="selection-help" data-i18n="hud.selectionHelp"></div></aside><section class="factory-view"><div class="view-label"><span class="signal-dot"></span><span data-i18n="hud.liveFabrication"></span><b data-slot="node"></b></div><div class="factory-crosshair"></div><div class="notice"></div><div class="factory-caption"><span data-i18n="hud.floor"></span><b data-i18n="hud.floorName"></b><small data-i18n="hud.floorStatus"></small></div></section><aside class="market-rail"><div class="metric-grid"><div class="metric-card cash-card"><span data-i18n="metric.cash"></span><strong data-slot="cash"></strong><small data-i18n="metric.cashSub"></small></div><div class="metric-card"><span data-i18n="metric.valuation"></span><strong data-slot="valuation"></strong><small data-i18n="metric.valuationSub"></small></div><div class="metric-card"><span data-i18n="metric.share"></span><strong data-slot="share"></strong><small data-i18n="metric.shareSub"></small></div><div class="metric-card rival-card"><span data-i18n="metric.rival"></span><strong data-slot="rival"></strong><small data-i18n="metric.rivalSub"></small></div></div><div class="panel chart-panel"><div class="panel-head"><div><span class="eyebrow" data-i18n="hud.marketPulse"></span><b data-i18n="hud.shareHistory"></b></div><span data-slot="momentum"></span></div><div class="share-chart"></div><div class="chart-foot"><span data-i18n="chart.past"></span><span data-i18n="chart.now"></span></div></div><div class="panel operation-panel"><div class="panel-head"><div><span class="eyebrow" data-i18n="hud.operatingProfile"></span><b data-i18n="hud.lineHealth"></b></div><span class="target-label"><span data-i18n="hud.nextTarget"></span> <b data-slot="target"></b></span></div><div class="health-list"><div><span data-i18n="metric.research"></span><i><b data-slot="research"></b></i></div><div><span data-i18n="metric.capacity"></span><i><b data-slot="capacity"></b></i></div><div><span data-i18n="metric.quality"></span><i><b data-slot="quality"></b></i></div><div><span data-i18n="metric.supply"></span><i><b data-slot="supply"></b></i></div><div><span data-i18n="metric.reputation"></span><i><b data-slot="reputation"></b></i></div></div></div></aside></main><section class="bottom-command"><div class="stage-progress"><div class="eyebrow" data-i18n="hud.roadmap"></div><div class="stage-rail"></div></div><div class="event-panel"><div class="eyebrow" data-i18n="hud.boardLog"></div><span class="live-event" aria-live="polite"></span><ol class="event-log"></ol></div><div class="run-state"></div></section></section>
+<section class="screen screen-pause screen-modal" data-screen="pause"><div class="modal"><span class="eyebrow" data-i18n="hud.command"></span><h2 data-i18n="pause.title"></h2><p data-i18n="pause.copy"></p><nav class="menu"><button data-nav class="btn btn-primary" data-action="resume" data-i18n="menu.resume"></button><button data-nav class="btn" data-action="settings" data-i18n="menu.settings"></button><button data-nav class="btn" data-action="quit" data-i18n="menu.quit"></button></nav></div></section>
+<section class="screen screen-settings screen-modal" data-screen="settings"><div class="modal modal-wide"><span class="eyebrow" data-i18n="settings.eyebrow"></span><h2 data-i18n="settings.title"></h2><div class="settings-grid"><label><span data-i18n="settings.music"></span><input data-nav type="range" name="musicVolume" min="0" max="1" step="0.05"></label><label><span data-i18n="settings.sfx"></span><input data-nav type="range" name="sfxVolume" min="0" max="1" step="0.05"></label><label><span data-i18n="settings.quality"></span><div class="seg" data-setting="quality"><button data-nav data-value="low" data-i18n="settings.low"></button><button data-nav data-value="medium" data-i18n="settings.medium"></button><button data-nav data-value="high" data-i18n="settings.high"></button></div></label><label><span data-i18n="settings.motion"></span><button data-nav class="toggle" data-setting="reducedMotion" aria-pressed="false"><i></i></button></label><label><span data-i18n="settings.language"></span><div class="seg" data-setting="locale"><button data-nav data-value="en">EN</button><button data-nav data-value="zh-CN">中文</button></div></label></div><button data-nav class="btn" data-action="back" data-i18n="menu.back"></button></div></section>`
+  }
+}
