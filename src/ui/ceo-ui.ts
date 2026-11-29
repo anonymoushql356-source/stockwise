@@ -150,11 +150,21 @@ export class CeoUi {
   }
 
   private onClick(event: MouseEvent): void {
-    const target = (event.target as HTMLElement).closest<HTMLElement>('[data-action], [data-decision]')
+    const target = (event.target as HTMLElement).closest<HTMLElement>('[data-action], [data-decision], [data-value], [data-setting]')
     if (!target) return
     const decision = target.dataset.decision as DecisionId | undefined
     if (decision) {
       this.actions.selectDecision(decision)
+      return
+    }
+    const value = target.dataset.value
+    const setting = target.dataset.setting ?? target.parentElement?.dataset.setting
+    if (value && (setting === 'quality' || setting === 'locale')) {
+      this.actions.settings({ [setting]: value } as Partial<SaveData>)
+      return
+    }
+    if (setting === 'reducedMotion') {
+      this.actions.settings({ reducedMotion: !this.save.data.reducedMotion })
       return
     }
     const action = target.dataset.action
