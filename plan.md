@@ -20,7 +20,9 @@ The presentation is a 3D/2D hybrid. Three.js renders a restrained, atmospheric f
 
 The existing engine modules, fonts, test harness, and Tweak bridge remain intact. Legacy starter game modules remain available for their existing unit coverage but are no longer the active runtime path.
 
-## Gameplay foundation
+## Campaign and mastery direction
+
+The first campaign runs for at least 32 quarters: eight years with four quarters per year. Bankruptcy or severe collapse can still end the campaign early, but reaching the Frontier threshold alone never ends the run before Q32. At Q32, the player receives a campaign score and chooses Free Play or Mastery Mode. Free Play continues indefinitely; Mastery Mode asks the player to commit to one specialization branch: GPU, CPU, motherboard, or AI processor.
 
 The company begins in the Silicon Era with a cash reserve, market share, research capability, factory capacity, quality, supply resilience, reputation, and an evolving rival lead. Each quarter presents three readable plans:
 
@@ -28,7 +30,9 @@ The company begins in the Silicon Era with a cash reserve, market share, researc
 2. **Yield Push** — ship aggressively for share and cash while increasing quality and supply-chain risk.
 3. **Supply Shield** — spend to stabilize inputs and protect reputation, with steadier growth.
 
-The game shows a five-stage timeline from Silicon Era to AI Frontier. Reaching the current stage target advances the company, changes the factory accent, and increases rival pressure. Bankruptcy ends the run; reaching the final-stage victory threshold wins the run. Values are deliberately transparent and easy to rebalance after the foundation review.
+The game shows a five-stage timeline from Silicon Era to AI Frontier. Reaching the current stage target advances the company, changes the factory accent, and increases rival pressure. A weighted event roulette mixes contracts, supply shortages, rival attacks, research breakthroughs, equipment failures, geopolitical events, pricing wars, product launches, customer demands, factory expansion choices, and employee/research decisions. The most beneficial and most harmful outcomes have the lowest probabilities; ordinary events are more common. Values remain deterministic from the campaign seed for replays and balance work.
+
+Mastery Mode uses medium-depth product design: the player chooses a specialization, architecture, memory, power, cooling, process node, and packaging, with compatibility, cost, heat, yield, and performance tradeoffs. The 3D fab floor is simultaneously a visual backdrop, an operational readout, and a partially interactive space: machines, lines, wafers, and equipment can be inspected, while the 2D layer remains the primary management surface.
 
 ## Design direction
 
@@ -103,4 +107,4 @@ A compact “SC” wafer mark: two offset concentric rings cut by a clean vertic
 - Use the approved fast text-to-3D route for the single hero inspection module; keep the surrounding environment procedural and light.
 - Keep all visible copy localized through the existing English/Chinese dictionaries.
 - Preserve the existing build, smoke, font, Tweak, and asset-sync infrastructure.
-- This is a foundation slice, not final balance or full campaign content. The follow-up questions will decide the final product rules and content before deeper expansion.
+- Preserve the approved user direction: early failure remains possible, campaign completion happens at Q32, one mastery branch is chosen per run, medium-depth product design is used, all event families participate in a weighted roulette, and the fab floor supports visual, operational, and partially interactive use.

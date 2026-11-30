@@ -14,18 +14,30 @@
 - Update cash, valuation, reputation, research, factory capacity, quality, supply resilience, market share, momentum, and rival pressure from the decision.
 - Keep the simulation deterministic and transparent enough for later balance work.
 
-## Deliver staged semiconductor progression
+## Deliver the 32-quarter campaign and post-campaign modes
 
 - Present multiple semiconductor industry stages with a clear current stage and next-stage target.
 - Advance the stage when the company reaches the required market and research thresholds.
 - Increase pressure and update the factory presentation as the company progresses.
-- End the run on bankruptcy and provide a victory state for reaching the final stage target.
+- Run the campaign for at least 32 quarters: eight years with four quarters per year.
+- Keep bankruptcy or severe collapse as an early-loss condition, but do not end the campaign merely because the Frontier threshold is reached before Q32.
+- At Q32, show a campaign score and let the player choose Free Play or Mastery Mode.
+- Let Free Play continue indefinitely after campaign completion.
+- Let Mastery Mode require one specialization branch per run: GPU, CPU, motherboard, or AI processor.
+
+## Deliver weighted quarterly events and product mastery
+
+- Mix contracts, supply shortages, rival attacks, research breakthroughs, equipment failures, geopolitical events, pricing wars, product launches, customer demands, factory expansion choices, and employee/research decisions through a deterministic roulette system.
+- Give the most beneficial and most harmful event outcomes the lowest probability; make ordinary operational events more likely.
+- Provide medium-depth product design with architecture, memory, power, cooling, process node, and packaging choices plus compatibility, cost, heat, yield, and performance tradeoffs.
 
 ## Deliver the 3D/2D hybrid presentation
 
 - Render a minimalist 3D fabrication floor with machinery, conveyors, wafers, cleanroom structure, operational lighting, and slow industrial motion.
 - Keep all management interactions in HTML/CSS so metrics, decision cards, charts, and buttons are crisp and accessible.
 - Use the approved fast 3D asset route for the single hero wafer-inspection module, then register it through the existing Three.js asset lifecycle.
+- Make the fab floor visually populated and readable, operationally informative, and partially interactive for inspecting machines, lines, wafers, and equipment.
+- Remove the persistent board log from the visible HUD so it does not obstruct the game view.
 
 ## Preserve runtime and project quality
 

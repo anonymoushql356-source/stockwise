@@ -1,6 +1,6 @@
 import type { Quality } from '../engine/save'
 import type { Renderer } from '../engine/renderer'
-import { commitQuarter, createCompany, currentStage, type CompanyState, type DecisionId } from './ceo-rules'
+import { commitQuarter, createCompany, currentStage, type CompanyState, type DecisionId, type MasteryBranch } from './ceo-rules'
 import { CeoWorld } from './ceo-world'
 
 export type CeoGameHooks = {
@@ -24,6 +24,11 @@ export class CeoGame {
   ) {
     this.world = new CeoWorld()
     this.world.setStage(this.state.stageIndex, currentStage(this.state).accent)
+    this.renderer.canvas.addEventListener('click', event => {
+      if (this.mode !== 'playing') return
+      const key = this.world.inspect(event.clientX, event.clientY, this.renderer.canvas.getBoundingClientRect())
+      if (key) this.hooks.notice(key)
+    })
   }
 
   start(): void {
@@ -66,6 +71,22 @@ export class CeoGame {
     else this.hooks.notice(result.eventKey)
     if (this.state.phase !== 'active') this.mode = 'ended'
     this.hooks.changed(this.state)
+  }
+
+  continueFreePlay(): void {
+    if (this.state.phase !== 'complete') return
+    this.state = { ...this.state, phase: 'active', campaignMode: 'freeplay' }
+    this.mode = 'playing'
+    this.hooks.changed(this.state)
+    this.hooks.notice('event.freeplay')
+  }
+
+  startMastery(branch: MasteryBranch): void {
+    if (this.state.phase !== 'complete') return
+    this.state = { ...this.state, phase: 'active', campaignMode: 'mastery', masteryBranch: branch }
+    this.mode = 'playing'
+    this.hooks.changed(this.state)
+    this.hooks.notice(`event.mastery.${branch}`)
   }
 
   step(dt: number): void {

@@ -20,6 +20,8 @@ export class CeoWorld {
   private readonly animated: THREE.Object3D[] = []
   private readonly belts: THREE.Mesh[] = []
   private readonly stageLights: THREE.Mesh[] = []
+  private readonly raycaster = new THREE.Raycaster()
+  private readonly pointer = new THREE.Vector2()
   private readonly heroFallback: THREE.Group
   private elapsed = 0
   private targetAccent = COLORS.amber.clone()
@@ -27,9 +29,9 @@ export class CeoWorld {
 
   constructor() {
     this.scene.background = COLORS.void.clone()
-    this.scene.fog = new THREE.Fog(COLORS.void, 30, 100)
-    this.scene.add(new THREE.HemisphereLight('#8EA9B4', '#071018', 1.35))
-    const key = new THREE.DirectionalLight('#DCEBFF', 3.2)
+    this.scene.fog = new THREE.Fog(COLORS.void, 42, 140)
+    this.scene.add(new THREE.HemisphereLight('#B7D9E0', '#10222B', 2.15))
+    const key = new THREE.DirectionalLight('#E8F5FF', 4.6)
     key.position.set(-8, 18, 12)
     key.castShadow = true
     key.shadow.mapSize.set(1024, 1024)
@@ -38,6 +40,12 @@ export class CeoWorld {
     key.shadow.camera.top = 24
     key.shadow.camera.bottom = -24
     this.scene.add(key)
+    const fill = new THREE.PointLight('#4ED8D0', 18, 42, 2)
+    fill.position.set(0, 8, 5)
+    this.scene.add(fill)
+    const warmFill = new THREE.PointLight('#F2B84B', 12, 34, 2)
+    warmFill.position.set(-13, 5, -4)
+    this.scene.add(warmFill)
     this.scene.add(this.factory)
     this.heroFallback = this.addHeroMachine()
     this.loadGeneratedHero()
@@ -119,6 +127,7 @@ export class CeoWorld {
     ] as const
     for (const [x, z, scale] of stations) {
       const cell = new THREE.Group()
+      cell.userData.inspectionKey = 'fab.machine'
       cell.position.set(x, 0, z)
       cell.scale.setScalar(scale)
       const body = new THREE.Mesh(new THREE.BoxGeometry(4.2, 2.4, 3.1), material(COLORS.steel, 0.7, 0.2))
@@ -137,17 +146,22 @@ export class CeoWorld {
       dial.position.set(-1.1, 1.45, 1.64)
       cell.add(dial)
       const wafer = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.68, 0.08, 32), material(COLORS.white, 0.28, 0.5))
+      wafer.userData.inspectionKey = 'fab.wafer'
       wafer.rotation.x = Math.PI / 2
       wafer.position.set(0, 2.46, 0)
       wafer.castShadow = true
       cell.add(wafer)
       this.animated.push(wafer)
       const belt = new THREE.Mesh(new THREE.BoxGeometry(5.5, 0.14, 0.8), material(COLORS.steelLight, 0.9, 0.1))
+      belt.userData.inspectionKey = 'fab.conveyor'
       belt.position.set(0, 0.32, 2.1)
       belt.userData.phase = x * 0.13
       cell.add(belt)
       this.belts.push(belt)
       this.factory.add(cell)
+      const status = new THREE.PointLight(this.currentAccent, 3.5, 7, 2)
+      status.position.set(x, 2.8, z + 1.2)
+      this.factory.add(status)
     }
     const aisle = new THREE.Mesh(new THREE.BoxGeometry(36, 0.04, 0.12), glow(COLORS.amber, 1.7))
     aisle.position.set(0, 0.05, 0)
@@ -199,6 +213,13 @@ export class CeoWorld {
     }, undefined, () => {
       this.heroFallback.visible = true
     })
+  }
+
+  inspect(clientX: number, clientY: number, rect: DOMRect): string | undefined {
+    this.pointer.set((clientX / rect.width) * 2 - 1, -(clientY / rect.height) * 2 + 1)
+    this.raycaster.setFromCamera(this.pointer, this.camera)
+    const hit = this.raycaster.intersectObjects(this.factory.children, true).find(item => item.object.userData.inspectionKey)
+    return hit?.object.userData.inspectionKey as string | undefined
   }
 }
 

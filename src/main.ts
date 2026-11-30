@@ -21,6 +21,8 @@ async function boot(): Promise<void> {
     quit: () => { game?.toTitle(); loop.paused = false },
     reset: () => { game?.start() },
     commit: () => game?.commit(),
+    continueFreePlay: () => { game?.continueFreePlay(); ui?.show('hud'); loop.paused = false; loop.resetAccumulator() },
+    startMastery: branch => { game?.startMastery(branch); ui?.show('hud'); loop.paused = false; loop.resetAccumulator() },
     selectDecision: decision => game?.selectDecision(decision),
     settings: patch => {
       save.update(patch)

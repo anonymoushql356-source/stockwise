@@ -1,5 +1,7 @@
 export type DecisionId = 'precision' | 'volume' | 'resilience'
-export type CompanyPhase = 'active' | 'won' | 'lost'
+export type CompanyPhase = 'active' | 'won' | 'lost' | 'complete'
+export type CampaignMode = 'campaign' | 'freeplay' | 'mastery'
+export type MasteryBranch = 'gpu' | 'cpu' | 'motherboard' | 'ai'
 
 export type Stage = {
   id: string
@@ -15,6 +17,9 @@ export type Rival = { name: string; share: number; trend: number }
 
 export type CompanyState = {
   phase: CompanyPhase
+  campaignMode: CampaignMode
+  masteryBranch?: MasteryBranch
+  campaignScore: number
   quarter: number
   stageIndex: number
   cash: number
@@ -32,7 +37,10 @@ export type CompanyState = {
   logs: string[]
   history: number[]
   rivals: Rival[]
+  rouletteSeed: number
 }
+
+export const CAMPAIGN_QUARTERS = 32
 
 export const STAGES: Stage[] = [
   { id: 'silicon', nameKey: 'stage.silicon', node: '180 nm', targetShare: 20, targetResearch: 30, pressure: 3, accent: '#F2B84B' },
@@ -50,9 +58,32 @@ const DECISION_EVENT_KEYS: Record<DecisionId, string> = {
 
 const clamp = (value: number, min = 0, max = 100): number => Math.min(max, Math.max(min, value))
 
+type RouletteEvent = {
+  key: string
+  weight: number
+  apply(state: CompanyState, stage: Stage): void
+}
+
+const ROULETTE_EVENTS: RouletteEvent[] = [
+  { key: 'event.contract', weight: 12, apply: state => { state.cash += 850; state.marketShare += 1; state.reputation += 2 } },
+  { key: 'event.customer', weight: 12, apply: state => { state.marketShare += 2; state.capacity -= 2; state.reputation += 1 } },
+  { key: 'event.employee', weight: 11, apply: state => { state.research += 4; state.reputation += 2; state.cash -= 220 } },
+  { key: 'event.expansion', weight: 10, apply: state => { state.cash -= 700; state.capacity += 5; state.valuation += 700 } },
+  { key: 'event.pricing', weight: 10, apply: state => { state.cash -= 450; state.marketShare += 2; state.reputation -= 2; state.rivalLead += 1 } },
+  { key: 'event.supply', weight: 10, apply: state => { state.supply -= 7; state.cash -= 280 } },
+  { key: 'event.rival', weight: 10, apply: state => { state.rivalLead += 3; state.marketShare -= 1; state.momentum = -2 } },
+  { key: 'event.geopolitics', weight: 9, apply: state => { state.supply -= 10; state.reputation -= 1; state.cash -= 180 } },
+  { key: 'event.equipment', weight: 8, apply: state => { state.cash -= 900; state.capacity -= 5; state.quality -= 2 } },
+  { key: 'event.launch', weight: 6, apply: state => { state.marketShare += 3; state.valuation += 1600; state.quality -= 2 } },
+  { key: 'event.breakthrough', weight: 1, apply: state => { state.research += 12; state.quality += 5; state.valuation += 2600 } },
+  { key: 'event.shutdown', weight: 1, apply: state => { state.cash -= 1800; state.capacity -= 12; state.quality -= 8; state.reputation -= 5 } },
+]
+
 export function createCompany(): CompanyState {
   return {
     phase: 'active',
+    campaignMode: 'campaign',
+    campaignScore: 0,
     quarter: 1,
     stageIndex: 0,
     cash: 12400,
@@ -74,10 +105,22 @@ export function createCompany(): CompanyState {
       { name: 'NEXUS', share: 16, trend: 1 },
       { name: 'QUANTUM', share: 11, trend: -1 },
     ],
+    rouletteSeed: 17,
   }
 }
 
 export type QuarterResult = { state: CompanyState; eventKey: string; stageAdvanced: boolean }
+
+function pickRouletteEvent(seed: number): RouletteEvent {
+  const total = ROULETTE_EVENTS.reduce((sum, event) => sum + event.weight, 0)
+  const roll = ((seed * 9301 + 49297) % 233280) / 233280 * total
+  let cursor = 0
+  for (const event of ROULETTE_EVENTS) {
+    cursor += event.weight
+    if (roll < cursor) return event
+  }
+  return ROULETTE_EVENTS[0]
+}
 
 export function commitQuarter(current: CompanyState, decision: DecisionId): QuarterResult {
   if (current.phase !== 'active') return { state: current, eventKey: current.lastEvent, stageAdvanced: false }
@@ -128,6 +171,11 @@ export function commitQuarter(current: CompanyState, decision: DecisionId): Quar
     trend: index === 2 && next.supply > 70 ? 0 : rival.trend,
   }))
 
+  next.rouletteSeed += 1
+  const rouletteEvent = pickRouletteEvent(next.rouletteSeed + next.quarter * 31 + decision.charCodeAt(0))
+  rouletteEvent.apply(next, stage)
+  next.lastEvent = rouletteEvent.key
+
   next.cash = Math.round(next.cash)
   next.valuation = Math.round(next.valuation)
   next.reputation = Math.round(clamp(next.reputation))
@@ -136,6 +184,7 @@ export function commitQuarter(current: CompanyState, decision: DecisionId): Quar
   next.quality = Math.round(clamp(next.quality))
   next.supply = Math.round(clamp(next.supply))
   next.marketShare = Math.round(clamp(next.marketShare))
+  next.rivalLead = Math.round(clamp(next.rivalLead, 1, 30))
   next.history = [...next.history.slice(-11), next.marketShare]
 
   let stageAdvanced = false
@@ -153,14 +202,16 @@ export function commitQuarter(current: CompanyState, decision: DecisionId): Quar
     next.cash = 0
     next.phase = 'lost'
     next.logs = ['event.bankrupt', ...next.logs].slice(0, 5)
-  } else if (next.stageIndex === STAGES.length - 1 && next.marketShare >= STAGES[next.stageIndex].targetShare && next.research >= STAGES[next.stageIndex].targetResearch) {
-    next.phase = 'won'
-    next.logs = ['event.frontier', ...next.logs].slice(0, 5)
+  } else if (next.campaignMode === 'campaign' && next.quarter >= CAMPAIGN_QUARTERS) {
+    next.campaignScore = Math.max(0, Math.round(next.valuation / 1000 + next.marketShare * 10 + next.research * 3 + next.reputation * 2 - next.rivalLead * 5))
+    next.phase = 'complete'
+    next.logs = ['event.campaignComplete', ...next.logs].slice(0, 5)
   } else {
-    next.logs = [next.lastEvent, ...next.logs].slice(0, 5)
+    next.logs = [stageAdvanced ? `stage.${STAGES[next.stageIndex].id}` : next.lastEvent, ...next.logs].slice(0, 5)
   }
 
-  return { state: next, eventKey: stageAdvanced ? `stage.${STAGES[next.stageIndex].id}` : next.lastEvent, stageAdvanced }
+  const eventKey = next.phase === 'complete' ? 'event.campaignComplete' : stageAdvanced ? `stage.${STAGES[next.stageIndex].id}` : next.lastEvent
+  return { state: next, eventKey, stageAdvanced }
 }
 
 export function currentStage(state: CompanyState): Stage {
