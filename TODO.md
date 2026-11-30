@@ -1,0 +1,70 @@
+# Silicon CEO foundation TODO
+
+## Deliver the hybrid game shell and loading/title flow
+
+- Show the game as **Silicon CEO** rather than the inherited starter title.
+- Preserve the browser loading flow with real progress, a game-specific title, and a game-specific visual identity.
+- Provide a title screen that starts the company run, opens settings, and explains the core CEO premise.
+
+## Deliver the first playable CEO decision loop
+
+- Let the player operate as CEO of a major computer-chip manufacturing company.
+- Show a factory overview, company telemetry, stage progression, rival pressure, resource state, and a readable event feed.
+- Let the player choose a strategic plan, preview its tradeoffs, and commit a quarter.
+- Update cash, valuation, reputation, research, factory capacity, quality, supply resilience, market share, momentum, and rival pressure from the decision.
+- Keep the simulation deterministic and transparent enough for later balance work.
+
+## Deliver the 32-quarter campaign and post-campaign modes
+
+- Present multiple semiconductor industry stages with a clear current stage and next-stage target.
+- Advance the stage when the company reaches the required market and research thresholds.
+- Increase pressure and update the factory presentation as the company progresses.
+- Run the campaign for at least 32 quarters: eight years with four quarters per year.
+- Keep bankruptcy or severe collapse as an early-loss condition, but do not end the campaign merely because the Frontier threshold is reached before Q32.
+- At Q32, show a campaign score and let the player choose Free Play or Mastery Mode.
+- Let Free Play continue indefinitely after campaign completion.
+- Let Mastery Mode require one specialization branch per run: GPU, CPU, motherboard, or AI processor.
+
+## Deliver weighted quarterly events and product mastery
+
+- Mix contracts, supply shortages, rival attacks, research breakthroughs, equipment failures, geopolitical events, pricing wars, product launches, customer demands, factory expansion choices, and employee/research decisions through a deterministic roulette system.
+- Give the most beneficial and most harmful event outcomes the lowest probability; make ordinary operational events more likely.
+- Provide medium-depth product design with architecture, memory, power, cooling, process node, and packaging choices plus compatibility, cost, heat, yield, and performance tradeoffs.
+
+## Deliver the 3D/2D hybrid presentation
+
+- Render a minimalist 3D fabrication floor with machinery, conveyors, wafers, cleanroom structure, operational lighting, and slow industrial motion.
+- Keep all management interactions in HTML/CSS so metrics, decision cards, charts, and buttons are crisp and accessible.
+- Use the approved fast 3D asset route for the single hero wafer-inspection module, then register it through the existing Three.js asset lifecycle.
+- Make the fab floor visually populated and readable, operationally informative, and partially interactive for inspecting machines, lines, wafers, and equipment.
+- Remove the persistent board log from the visible HUD so it does not obstruct the game view.
+
+## Preserve runtime and project quality
+
+- Keep the active Three.js engine, existing fonts, Tweak bridge, localization checks, build scripts, and smoke harness intact.
+- Serve `public/manus-routes.json` with the single-page route declaration.
+- Keep the game offline with server/database disabled and no unrequested account or online systems.
+- Leave the foundation intentionally open for follow-up design decisions about full stages, rivals, products, markets, and campaign content.
+
+## Redesign outcomes implemented in this pass
+- Keep the core loop obvious within 10 seconds with a focus strip, one-to-three decision cards, a single commit action, and consequence reasons.
+- Apply diminishing returns to repeated precision, volume, and resilience strategies so one-stat spamming stops scaling.
+- Pause every three quarters for a costly event choice with three tradeoff responses; preserve bankruptcy if a response exhausts cash.
+- Show stage-specific challenges, visible rival launches/undercutting, and a live rival-fab market-share board.
+- Add a three-step guided first turn with step-specific localized copy and highlighted focus, decision, and commit controls.
+- Add compact animated resource deltas, reason chips, game-over cause/retry flow, milestone notices, and mobile-safe 44px controls.
+- Persist and resume active campaigns from localStorage with malformed snapshot guards.
+
+## Remaining delivery blockers
+- The requested destructive reset/push to an accessible GitHub repository remains blocked until the exact repository target and deletion payload are supplied and explicitly confirmed. The Manus canonical remote remains intact.
+- Full human visual playtest on a managed browser remains unavailable in this sandbox; automated tests, typecheck, and production build are clean.
+
+## Attached redesign specification outcomes
+- The campaign now displays year and quarter telemetry and progresses through exactly 32 quarters unless bankruptcy occurs.
+- The five stages are paced across Q1–Q6, Q7–Q13, Q14–Q20, Q21–Q27, and Q28–Q32; a deterministic full-run simulation reaches Q32 with all five stages.
+- The main HUD no longer contains the roadmap rail. A dedicated Roadmap screen shows all 32 quarters, completion/current/upcoming status, stage colors, and Q4/Q8/Q12… chip challenge markers.
+- Every fourth quarter pauses for a mandatory client chip brief. The 3D design bay uses a Three.js rotatable die with tap-to-place component blocks, live performance/GHz/power/heat/cost/area/yield metrics, limit warnings, pass/fail feedback, and company consequences.
+- CPU, GPU, AI, cache, memory, I/O, power delivery, cooling, and overclock components have real cost, area, power, heat, performance, frequency, and yield tradeoffs. Ordinary quarters retain 2D product-direction controls.
+- The final Q32 chip challenge resolves before campaign score/completion appears. Quarterly event choices remain separate and can follow a chip challenge when both systems trigger.
+
+The implementation is validated by typecheck, production build, the complete existing 81-test suite, and a dedicated full-run simulation. A managed-browser visual playtest remains unavailable in this sandbox, so visual polish and touch feel are code-reviewed rather than manually exercised.
