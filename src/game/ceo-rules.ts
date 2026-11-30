@@ -2,6 +2,8 @@ export type DecisionId = 'precision' | 'volume' | 'resilience'
 export type CompanyPhase = 'active' | 'won' | 'lost' | 'complete'
 export type CampaignMode = 'campaign' | 'freeplay' | 'mastery'
 export type MasteryBranch = 'gpu' | 'cpu' | 'motherboard' | 'ai'
+export type ProductDesignPart = 'architecture' | 'memory' | 'power' | 'cooling' | 'node' | 'packaging'
+export type ProductDesign = Record<ProductDesignPart, string>
 
 export type Stage = {
   id: string
@@ -38,6 +40,7 @@ export type CompanyState = {
   history: number[]
   rivals: Rival[]
   rouletteSeed: number
+  productDesign: ProductDesign
 }
 
 export const CAMPAIGN_QUARTERS = 32
@@ -57,6 +60,24 @@ const DECISION_EVENT_KEYS: Record<DecisionId, string> = {
 }
 
 const clamp = (value: number, min = 0, max = 100): number => Math.min(max, Math.max(min, value))
+
+export const DEFAULT_PRODUCT_DESIGN: ProductDesign = { architecture: 'balanced', memory: 'ddr', power: 'balanced', cooling: 'air', node: 'leading', packaging: 'organic' }
+
+const DESIGN_EFFECTS: Record<ProductDesignPart, Record<string, { cost: number; heat: number; yield: number; compatibility: number; performance: number }>> = {
+  architecture: { balanced: { cost: 0, heat: 0, yield: 0, compatibility: 5, performance: 2 }, wide: { cost: 220, heat: 4, yield: -2, compatibility: 2, performance: 7 }, chiplet: { cost: 420, heat: 2, yield: 3, compatibility: -4, performance: 8 } },
+  memory: { ddr: { cost: 0, heat: 0, yield: 0, compatibility: 6, performance: 1 }, hbm: { cost: 480, heat: 5, yield: -2, compatibility: 1, performance: 8 }, unified: { cost: 260, heat: 2, yield: 1, compatibility: 3, performance: 5 } },
+  power: { efficient: { cost: 80, heat: -5, yield: 2, compatibility: 4, performance: -1 }, balanced: { cost: 0, heat: 0, yield: 0, compatibility: 3, performance: 2 }, extreme: { cost: 180, heat: 8, yield: -3, compatibility: -1, performance: 9 } },
+  cooling: { air: { cost: 0, heat: 3, yield: 0, compatibility: 5, performance: 0 }, liquid: { cost: 180, heat: -3, yield: 1, compatibility: 2, performance: 3 }, advanced: { cost: 360, heat: -7, yield: 0, compatibility: -2, performance: 6 } },
+  node: { mature: { cost: -100, heat: -2, yield: 6, compatibility: 7, performance: -2 }, leading: { cost: 220, heat: 2, yield: 0, compatibility: 3, performance: 5 }, bleeding: { cost: 520, heat: 5, yield: -7, compatibility: -3, performance: 11 } },
+  packaging: { organic: { cost: 0, heat: 2, yield: 2, compatibility: 6, performance: 0 }, '2.5d': { cost: 280, heat: -1, yield: -1, compatibility: 2, performance: 6 }, '3d': { cost: 560, heat: -5, yield: -5, compatibility: -4, performance: 10 } },
+}
+
+export function productDesignEffects(design: ProductDesign) {
+  return (Object.keys(design) as ProductDesignPart[]).reduce((total, part) => {
+    const effect = DESIGN_EFFECTS[part][design[part]]
+    return { cost: total.cost + effect.cost, heat: total.heat + effect.heat, yield: total.yield + effect.yield, compatibility: total.compatibility + effect.compatibility, performance: total.performance + effect.performance }
+  }, { cost: 0, heat: 0, yield: 0, compatibility: 0, performance: 0 })
+}
 
 type RouletteEvent = {
   key: string
@@ -106,6 +127,7 @@ export function createCompany(): CompanyState {
       { name: 'QUANTUM', share: 11, trend: -1 },
     ],
     rouletteSeed: 17,
+    productDesign: { ...DEFAULT_PRODUCT_DESIGN },
   }
 }
 
@@ -130,6 +152,16 @@ export function commitQuarter(current: CompanyState, decision: DecisionId): Quar
   next.quarter += 1
   next.momentum = 0
   next.lastEvent = DECISION_EVENT_KEYS[decision]
+
+  if (next.campaignMode === 'mastery') {
+    const design = productDesignEffects(next.productDesign)
+    next.cash -= design.cost
+    next.cash += design.performance * 45 - design.heat * 25
+    next.quality += design.yield
+    next.research += Math.max(0, Math.round(design.compatibility / 3))
+    next.marketShare += Math.max(-2, Math.round((design.performance + design.compatibility - design.heat) / 12))
+    next.valuation += design.performance * 180 + design.compatibility * 100
+  }
 
   if (decision === 'precision') {
     next.cash -= 1100 + stage.pressure * 55
@@ -216,6 +248,11 @@ export function commitQuarter(current: CompanyState, decision: DecisionId): Quar
 
 export function currentStage(state: CompanyState): Stage {
   return STAGES[state.stageIndex]
+}
+
+export function setProductDesign(current: CompanyState, part: ProductDesignPart, value: string): CompanyState {
+  if (!DESIGN_EFFECTS[part]?.[value]) return current
+  return { ...current, productDesign: { ...current.productDesign, [part]: value } }
 }
 
 export function formatMoney(value: number): string {

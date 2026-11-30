@@ -111,5 +111,13 @@
   "mastery.ai": "精通AI处理器",
   "fab.machine": "检测单元：良率94% · 设备在线",
   "fab.wafer": "加工中的晶圆：质量门已通过",
-  "fab.conveyor": "传送线：吞吐量正常"
+  "fab.conveyor": "传送线：吞吐量正常",
+  "mastery.design": "产品设计实验室",
+  "mastery.tradeoffs": "性能可能提高发热与成本；良率和兼容性保护产线。",
+  "design.architecture": "架构",
+  "design.memory": "内存",
+  "design.power": "功耗",
+  "design.cooling": "散热",
+  "design.node": "制程节点",
+  "design.packaging": "封装"
 }

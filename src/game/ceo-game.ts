@@ -1,6 +1,6 @@
 import type { Quality } from '../engine/save'
 import type { Renderer } from '../engine/renderer'
-import { commitQuarter, createCompany, currentStage, type CompanyState, type DecisionId, type MasteryBranch } from './ceo-rules'
+import { commitQuarter, createCompany, currentStage, setProductDesign, type CompanyState, type DecisionId, type MasteryBranch, type ProductDesignPart } from './ceo-rules'
 import { CeoWorld } from './ceo-world'
 
 export type CeoGameHooks = {
@@ -87,6 +87,12 @@ export class CeoGame {
     this.mode = 'playing'
     this.hooks.changed(this.state)
     this.hooks.notice(`event.mastery.${branch}`)
+  }
+
+  setProductDesign(part: ProductDesignPart, value: string): void {
+    if (this.mode !== 'playing' || this.state.campaignMode !== 'mastery') return
+    this.state = setProductDesign(this.state, part, value)
+    this.hooks.changed(this.state)
   }
 
   step(dt: number): void {

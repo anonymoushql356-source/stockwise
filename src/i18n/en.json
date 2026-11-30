@@ -109,7 +109,15 @@
   "mastery.cpu": "Master CPU",
   "mastery.motherboard": "Master Motherboards",
   "mastery.ai": "Master AI Processors",
-  "fab.machine": "Inspection cell: yield 94% · tool online",
+  "fab.machine": "Inspection cell: yield 94% \u00b7 tool online",
   "fab.wafer": "Wafer in process: quality gate passed",
-  "fab.conveyor": "Conveyor line: throughput nominal"
+  "fab.conveyor": "Conveyor line: throughput nominal",
+  "mastery.design": "Product design lab",
+  "mastery.tradeoffs": "Performance can raise heat and cost; yield and compatibility protect the line.",
+  "design.architecture": "Architecture",
+  "design.memory": "Memory",
+  "design.power": "Power",
+  "design.cooling": "Cooling",
+  "design.node": "Process node",
+  "design.packaging": "Packaging"
 }
