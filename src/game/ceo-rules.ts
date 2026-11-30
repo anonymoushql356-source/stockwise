@@ -432,6 +432,58 @@ export function currentStage(state: CompanyState): Stage {
   return STAGES[state.stageIndex]
 }
 
+export type DecisionPreview = {
+  cash: number
+  share: number
+  research: number
+  quality: number
+  supply: number
+  risk: 'cash' | 'quality' | 'supply'
+}
+
+export function decisionPreview(current: CompanyState, decision: DecisionId): DecisionPreview {
+  const stage = currentStage(current)
+  const design = productDesignEffects(current.productDesign)
+  const preview: DecisionPreview = {
+    cash: -design.cost + design.performance * 45 - design.heat * 25,
+    share: Math.max(-2, Math.round((design.performance + design.compatibility - design.heat) / 12)),
+    research: Math.max(0, Math.round(design.compatibility / 3)),
+    quality: design.yield,
+    supply: 0,
+    risk: 'cash',
+  }
+  if (decision === 'precision') {
+    preview.cash -= 1100 + stage.pressure * 55
+    preview.research += Math.max(2, 8 - Math.floor(current.research / 25))
+    preview.quality += 5
+    preview.share += Math.max(1, 2 - Math.floor(current.marketShare / 35)) + (current.quality >= 75 ? 1 : 0)
+    preview.supply -= 3
+    preview.risk = 'cash'
+  } else if (decision === 'volume') {
+    preview.cash += 1500 + current.capacity * 10
+    preview.research -= 2
+    preview.quality -= 4
+    preview.supply -= 8 + stage.pressure * 0.3
+    preview.share += Math.max(1, 4 - Math.floor(current.marketShare / 25)) + (current.capacity >= 65 ? 1 : 0)
+    preview.risk = 'quality'
+  } else {
+    preview.cash -= 420 + stage.pressure * 45
+    preview.research += 3
+    preview.quality += 1
+    preview.supply += Math.max(3, 12 - Math.floor(current.supply / 20))
+    preview.share += 1
+    preview.risk = 'supply'
+  }
+  return {
+    ...preview,
+    cash: Math.round(preview.cash),
+    share: Math.round(preview.share),
+    research: Math.round(preview.research),
+    quality: Math.round(preview.quality),
+    supply: Math.round(preview.supply),
+  }
+}
+
 export function setProductDesign(current: CompanyState, part: ProductDesignPart, value: string): CompanyState {
   if (!DESIGN_EFFECTS[part]?.[value]) return current
   return { ...current, productDesign: { ...current.productDesign, [part]: value } }

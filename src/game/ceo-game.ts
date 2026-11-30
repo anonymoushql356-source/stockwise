@@ -166,7 +166,7 @@ export class CeoGame {
 
   step(dt: number): void {
     if (this.mode === 'playing') this.time += dt
-    this.world.update(dt, this.mode === 'attract', this.state.momentum / 4)
+    this.world.update(dt, this.mode === 'attract', this.state.momentum / 4, this.reducedMotion)
   }
 
   render(_alpha: number, _frameSeconds: number): void {

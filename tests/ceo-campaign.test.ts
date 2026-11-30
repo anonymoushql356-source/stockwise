@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CAMPAIGN_QUARTERS, commitQuarter, createCompany, resolveChipChallenge, resolveEvent } from '../src/game/ceo-rules'
+import { CAMPAIGN_QUARTERS, commitQuarter, createCompany, decisionPreview, resolveChipChallenge, resolveEvent } from '../src/game/ceo-rules'
 
 describe('Silicon CEO campaign transitions', () => {
   it('can fail through bankruptcy before reaching Q32', () => {
@@ -39,5 +39,20 @@ describe('Silicon CEO campaign transitions', () => {
 
     expect(result.state).toBe(state)
     expect(result.state.quarter).toBe(CAMPAIGN_QUARTERS)
+  })
+
+  it('exposes the same strategic tradeoffs used by the quarterly loop', () => {
+    const state = createCompany()
+    const precision = decisionPreview(state, 'precision')
+    const volume = decisionPreview(state, 'volume')
+    const resilience = decisionPreview(state, 'resilience')
+
+    expect(precision.research).toBeGreaterThan(volume.research)
+    expect(volume.cash).toBeGreaterThan(precision.cash)
+    expect(volume.quality).toBeLessThan(precision.quality)
+    expect(resilience.supply).toBeGreaterThan(precision.supply)
+    expect(precision.risk).toBe('cash')
+    expect(volume.risk).toBe('quality')
+    expect(resilience.risk).toBe('supply')
   })
 })
