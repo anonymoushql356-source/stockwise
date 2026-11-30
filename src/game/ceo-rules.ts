@@ -233,16 +233,18 @@ export function commitQuarter(current: CompanyState, decision: DecisionId): Quar
   if (next.cash <= 0) {
     next.cash = 0
     next.phase = 'lost'
+    next.lastEvent = 'event.bankrupt'
     next.logs = ['event.bankrupt', ...next.logs].slice(0, 5)
   } else if (next.campaignMode === 'campaign' && next.quarter >= CAMPAIGN_QUARTERS) {
     next.campaignScore = Math.max(0, Math.round(next.valuation / 1000 + next.marketShare * 10 + next.research * 3 + next.reputation * 2 - next.rivalLead * 5))
     next.phase = 'complete'
+    next.lastEvent = 'event.campaignComplete'
     next.logs = ['event.campaignComplete', ...next.logs].slice(0, 5)
   } else {
     next.logs = [stageAdvanced ? `stage.${STAGES[next.stageIndex].id}` : next.lastEvent, ...next.logs].slice(0, 5)
   }
 
-  const eventKey = next.phase === 'complete' ? 'event.campaignComplete' : stageAdvanced ? `stage.${STAGES[next.stageIndex].id}` : next.lastEvent
+  const eventKey = next.phase === 'complete' || next.phase === 'lost' ? next.lastEvent : stageAdvanced ? `stage.${STAGES[next.stageIndex].id}` : next.lastEvent
   return { state: next, eventKey, stageAdvanced }
 }
 
