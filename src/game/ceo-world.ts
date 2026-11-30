@@ -97,16 +97,17 @@ export class CeoWorld {
     this.chipAssembly.rotation.y = this.designRotation
   }
 
-  update(dt: number, attract: boolean, activity = 0): void {
-    this.elapsed += dt
+  update(dt: number, attract: boolean, activity = 0, reducedMotion = false): void {
+    const motionDt = reducedMotion ? 0 : dt
+    this.elapsed += motionDt
     this.currentAccent.lerp(this.targetAccent, Math.min(1, dt * 2.2))
     for (const belt of this.belts) belt.position.z = Math.sin(this.elapsed * 1.8 + belt.userData.phase) * 0.06
     for (const item of this.animated) {
-      item.rotation.y += dt * (0.25 + activity * 0.35)
-      item.position.y += Math.sin(this.elapsed * 1.5 + item.userData.phase) * dt * 0.02
+      item.rotation.y += motionDt * (0.25 + activity * 0.35)
+      item.position.y += Math.sin(this.elapsed * 1.5 + item.userData.phase) * motionDt * 0.02
     }
     this.heroFallback.rotation.y = Math.sin(this.elapsed * 0.18) * 0.04
-    if (this.designBay.visible) this.chipAssembly.rotation.y += dt * 0.08
+    if (this.designBay.visible) this.chipAssembly.rotation.y += motionDt * 0.08
     this.stageLights.forEach((light, i) => {
       const material = light.material as THREE.MeshStandardMaterial
       material.color.copy(this.currentAccent)
@@ -116,7 +117,7 @@ export class CeoWorld {
     const t = attract ? this.elapsed * 0.055 : this.elapsed * 0.018
     const radius = attract ? 28 : 24
     const height = attract ? 13.5 : 11.5
-    this.camera.position.lerp(new THREE.Vector3(Math.sin(t) * radius, height + Math.sin(this.elapsed * 0.19) * 0.45, Math.cos(t) * radius), Math.min(1, dt * 1.8))
+    if (!reducedMotion) this.camera.position.lerp(new THREE.Vector3(Math.sin(t) * radius, height + Math.sin(this.elapsed * 0.19) * 0.45, Math.cos(t) * radius), Math.min(1, dt * 1.8))
     this.camera.lookAt(0, 3.4, 0)
   }
 

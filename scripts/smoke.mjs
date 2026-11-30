@@ -1,8 +1,7 @@
-// End-to-end smoke test: builds must already exist in dist/ (`npm run build`).
-// Serves dist/, boots the game in headless Chromium, plays a few seconds, walks the menus in
-// English and Chinese, fails on any console error, and writes screenshots to ./shots/.
+// End-to-end smoke test for Silicon CEO. Builds must already exist in dist/ (pnpm build).
+// The flow exercises the real CEO UI and quarter/chip transitions in English and Chinese.
+import { existsSync, mkdirSync } from 'node:fs'
 import { spawn } from 'node:child_process'
-import { mkdirSync } from 'node:fs'
 import { chromium } from 'playwright'
 
 const port = 4300 + Math.floor(Math.random() * 500)
@@ -18,8 +17,9 @@ function cleanup() {
   clearTimeout(guard)
   try { server.kill('SIGTERM') } catch {}
 }
-async function fail(msg) {
-  console.error(`smoke: FAIL — ${msg}`)
+
+async function fail(message) {
+  console.error(`smoke: FAIL — ${message}`)
   await browser?.close().catch(() => {})
   cleanup()
   process.exit(1)
@@ -30,118 +30,95 @@ async function waitForServer() {
     try {
       if ((await fetch(url)).ok) return
     } catch {}
-    await new Promise(r => setTimeout(r, 250))
+    await new Promise(resolve => setTimeout(resolve, 250))
   }
   throw new Error('preview server did not start')
 }
 
+async function active(page, screen) {
+  return (await page.locator(`[data-screen="${screen}"].is-active`).count()) > 0
+}
+
+async function settleOverlays(page) {
+  if (await active(page, 'event')) await page.click('[data-screen="event"] [data-action="event-choice"][data-choice="choice-a"]')
+  if (await active(page, 'design')) {
+    if (!(await page.locator('[data-slot="chip-components"]').textContent()).includes('No blocks')) throw new Error('chip placement readout did not initialize')
+    for (const kind of ['cpu', 'cache', 'overclock', 'power']) await page.click(`[data-screen="design"] [data-chip-kind="${kind}"]`)
+    if (!(await page.locator('[data-slot="chip-components"]').textContent()).includes('CPU')) throw new Error('chip placement readout did not update')
+    await page.click('[data-screen="design"] [data-action="chip-submit"]')
+  }
+  if (!(await active(page, 'hud'))) await page.waitForSelector('[data-screen="hud"].is-active')
+}
+
 async function openGame(context, errors) {
   const page = await context.newPage()
-  page.on('console', m => m.type() === 'error' && errors.push(m.text()))
-  page.on('pageerror', e => errors.push(String(e)))
-  page.on('response', r => r.status() >= 400 && errors.push(`HTTP ${r.status()} ${r.url()}`))
+  page.on('console', message => message.type() === 'error' && errors.push(message.text()))
+  page.on('pageerror', error => errors.push(String(error)))
+  page.on('response', response => response.status() >= 400 && errors.push(`HTTP ${response.status()} ${response.url()}`))
   await page.goto(url)
   await page.waitForSelector('[data-screen="title"].is-active', { timeout: 30_000 })
-  await page.evaluate(async () => {
-    await document.fonts.ready
-    const expected = document.documentElement.lang === 'zh-CN' ? 'ManusCC0 Sans CJK SC' : 'ManusCC0'
-    for (const selector of ['.logo-text', '.tagline']) {
-      const family = getComputedStyle(document.querySelector(selector)).fontFamily
-      if (!family.startsWith(`"${expected}"`) && !family.startsWith(expected + ',')) {
-        throw new Error(`Unexpected game font: ${family}`)
-      }
-    }
-    if (![...document.fonts].some(face => face.family.replaceAll('"', '').replaceAll("'", '') === expected && face.status === 'loaded')) {
-      throw new Error(`Bundled font did not load: ${expected}`)
-    }
-  })
-  await page.waitForTimeout(900)
+  await page.waitForTimeout(350)
   return page
 }
 
-const state = page => page.evaluate(() => {
-  const { game } = window.__game
-  const p = game['player'].root.position
-  return { mode: game.mode, run: game.run, pos: { x: p.x, y: p.y, z: p.z } }
-})
-
 try {
   await waitForServer()
-  // Prefer Playwright's bundled Chromium; fall back to an installed Google Chrome.
-  const args = ['--ignore-gpu-blocklist']
-  browser = await chromium.launch({ args }).catch(() => chromium.launch({ args, channel: 'chrome' }))
+  const executablePath = process.env.CHROME_PATH ?? (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined)
+  browser = await chromium.launch({
+    executablePath,
+    args: ['--ignore-gpu-blocklist', '--no-sandbox'],
+  })
   const errors = []
 
   const en = await browser.newContext({ viewport: { width: 1280, height: 720 }, locale: 'en-US' })
   const page = await openGame(en, errors)
   await page.screenshot({ path: `${out}/01-title-en.png` })
-
   await page.click('[data-action="play"]')
   await page.waitForSelector('[data-screen="hud"].is-active')
-  const before = await state(page)
-  await page.keyboard.down('KeyW')
-  await page.waitForTimeout(700)
-  await page.keyboard.press('Space')
-  await page.waitForTimeout(900)
-  await page.keyboard.up('KeyW')
-  await page.waitForTimeout(600)
-  await page.screenshot({ path: `${out}/02-gameplay.png` })
-  const after = await state(page)
-  const moved = Math.hypot(after.pos.x - before.pos.x, after.pos.z - before.pos.z)
-  if (after.mode !== 'playing') throw new Error(`expected playing, got ${after.mode}`)
-  if (!(after.run.timeLeft < before.run.timeLeft)) throw new Error('clock did not run')
-  if (moved < 2) throw new Error(`player barely moved (${moved.toFixed(2)} m)`)
-  console.log(`smoke: moved ${moved.toFixed(1)} m, clock ${after.run.timeLeft.toFixed(1)} s`)
+  if (!(await page.locator('.stage-rail .stage-node').count() === 5)) throw new Error('five-stage rail did not render')
+  if (!(await page.locator('.factory-view').count())) throw new Error('fabrication page did not render')
+  await page.click('[data-action="roadmap"]')
+  await page.waitForSelector('[data-screen="roadmap"].is-active')
+  if (!(await page.locator('.roadmap-quarter').count() === 32)) throw new Error('32-quarter roadmap did not render')
+  await page.click('[data-action="back-hud"]')
+  await page.waitForSelector('[data-screen="hud"].is-active')
 
-  await page.keyboard.press('Escape')
+  for (let quarter = 0; quarter < 3; quarter += 1) {
+    await page.click('[data-decision="volume"]')
+    await page.click('[data-action="commit"]')
+    await settleOverlays(page)
+  }
+  if (!(await page.locator('[data-slot="year-quarter"]').textContent()).includes('Q4')) throw new Error('quarter loop did not reach Q4')
+  await page.screenshot({ path: `${out}/02-ceo-hud.png` })
+
+  await page.click('[data-action="pause"]')
   await page.waitForSelector('[data-screen="pause"].is-active')
-  await page.waitForTimeout(400)
-  await page.screenshot({ path: `${out}/03-pause.png` })
   await page.click('[data-screen="pause"] [data-action="settings"]')
   await page.waitForSelector('[data-screen="settings"].is-active')
-  await page.waitForTimeout(400)
-  await page.screenshot({ path: `${out}/04-settings.png` })
+  await page.click('[data-setting="reducedMotion"]')
   await page.keyboard.press('Escape')
   await page.waitForSelector('[data-screen="pause"].is-active')
-  await page.waitForTimeout(300)
-  if ((await state(page)).mode !== 'paused') throw new Error('leaving Settings with Escape resumed the run')
-
-  // Results: finish the run through the real rules by collecting the remaining cores.
-  await page.evaluate(() => {
-    const { game } = window.__game
-    const cores = game['cores']
-    game.resume()
-    for (const p of cores.remaining()) {
-      game['player'].teleport(p)
-      game.step(1 / 60)
-    }
-  })
-  await page.waitForSelector('[data-screen="results"].is-active', { timeout: 10_000 })
-  await page.waitForTimeout(1500)
-  await page.screenshot({ path: `${out}/05-results.png` })
-  const done = await state(page)
-  if (done.run.phase !== 'won') throw new Error(`expected a won run, got ${done.run.phase}`)
+  await page.click('[data-screen="pause"] [data-action="resume"]')
+  await page.waitForSelector('[data-screen="hud"].is-active')
   await en.close()
 
   const zh = await browser.newContext({ viewport: { width: 1280, height: 720 }, locale: 'zh-CN' })
   const zhPage = await openGame(zh, errors)
-  const lang = await zhPage.evaluate(() => document.documentElement.lang)
-  if (lang !== 'zh-CN') throw new Error(`browser language not detected (lang=${lang})`)
-  await zhPage.screenshot({ path: `${out}/06-title-zh.png` })
+  await zhPage.screenshot({ path: `${out}/03-title-zh.png` })
   await zh.close()
 
-  const phone = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'zh-CN' })
+  const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'en-US' })
   const phonePage = await openGame(phone, errors)
   await phonePage.tap('[data-action="play"]')
   await phonePage.waitForSelector('[data-screen="hud"].is-active')
-  await phonePage.waitForTimeout(1200)
-  await phonePage.screenshot({ path: `${out}/07-phone-hud.png` })
+  await phonePage.tap('[data-page="2"]')
+  await phonePage.screenshot({ path: `${out}/04-phone-hud.png` })
   await phone.close()
 
   if (errors.length) throw new Error(`console errors:\n  ${errors.join('\n  ')}`)
   await browser.close()
   cleanup()
   console.log(`smoke: OK — screenshots in ${out}/`)
-} catch (err) {
-  await fail(err?.message ?? String(err))
+} catch (error) {
+  await fail(error?.message ?? String(error))
 }

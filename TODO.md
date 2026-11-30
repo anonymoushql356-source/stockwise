@@ -56,8 +56,7 @@
 - Persist and resume active campaigns from localStorage with malformed snapshot guards.
 
 ## Remaining delivery blockers
-- The requested destructive reset/push to an accessible GitHub repository remains blocked until the exact repository target and deletion payload are supplied and explicitly confirmed. The Manus canonical remote remains intact.
-- Full human visual playtest on a managed browser remains unavailable in this sandbox; automated tests, typecheck, and production build are clean.
+- Full human visual playtest on a managed browser remains unavailable in this sandbox; automated tests, typecheck, localization parity, and production build are clean.
 
 ## Attached redesign specification outcomes
 - The campaign now displays year and quarter telemetry and progresses through exactly 32 quarters unless bankruptcy occurs.
@@ -66,5 +65,13 @@
 - Every fourth quarter pauses for a mandatory client chip brief. The 3D design bay uses a Three.js rotatable die with tap-to-place component blocks, live performance/GHz/power/heat/cost/area/yield metrics, limit warnings, pass/fail feedback, and company consequences.
 - CPU, GPU, AI, cache, memory, I/O, power delivery, cooling, and overclock components have real cost, area, power, heat, performance, frequency, and yield tradeoffs. Ordinary quarters retain 2D product-direction controls.
 - The final Q32 chip challenge resolves before campaign score/completion appears. Quarterly event choices remain separate and can follow a chip challenge when both systems trigger.
+
+## Premium refinement outcomes
+- Preserve all existing CEO mechanics while making the command layer explain its actual simulation: decision cards now show rules-grounded cash, share, research, and dominant-risk previews before commitment.
+- Keep the five-stage structure visible in the live HUD through the existing stage rail, and add separate market-share and research headroom bars for the current stage gate.
+- Make board events inspectable before selection by showing each existing choice’s quantified cash, supply, research, reputation, share, quality, and capacity consequences.
+- Make the 3D Design Bay’s real tradeoffs legible by listing placed modules and showing remaining power, thermal, budget, and die-area headroom with over-limit states.
+- Honor the persisted Reduce Motion setting in the Three.js world by suppressing ambient prop, camera, and design-bay motion without disabling direct chip rotation.
+- Maintain English/Simplified Chinese key parity and validate the refined build with typecheck, 82 tests, localization parity, and the production build.
 
 The implementation is validated by typecheck, production build, the complete existing 81-test suite, and a dedicated full-run simulation. A managed-browser visual playtest remains unavailable in this sandbox, so visual polish and touch feel are code-reviewed rather than manually exercised.
