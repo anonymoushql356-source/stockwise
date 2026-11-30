@@ -1,6 +1,6 @@
 import type { Quality } from '../engine/save'
 import type { Renderer } from '../engine/renderer'
-import { commitQuarter, createCompany, currentStage, setProductDesign, type CompanyState, type DecisionId, type MasteryBranch, type ProductDesignPart } from './ceo-rules'
+import { commitQuarter, createCompany, currentStage, resolveEvent, setProductDesign, type CompanyState, type DecisionId, type EventChoiceId, type MasteryBranch, type ProductDesignPart } from './ceo-rules'
 import { CeoWorld } from './ceo-world'
 
 export type CeoGameHooks = {
@@ -38,6 +38,25 @@ export class CeoGame {
     this.world.setStage(0, currentStage(this.state).accent)
     this.hooks.changed(this.state)
     this.hooks.notice('event.opening')
+  }
+
+  resumeSaved(raw: string): void {
+    try {
+      const parsed = JSON.parse(raw) as CompanyState
+      const numericKeys: Array<keyof CompanyState> = ['quarter', 'stageIndex', 'cash', 'valuation', 'reputation', 'research', 'capacity', 'quality', 'supply', 'marketShare', 'momentum', 'rivalLead']
+      const validNumbers = numericKeys.every(key => typeof parsed?.[key] === 'number' && Number.isFinite(parsed[key] as number))
+      const validDesign = !!parsed?.productDesign && ['architecture', 'memory', 'power', 'cooling', 'node', 'packaging'].every(key => typeof parsed.productDesign[key as keyof typeof parsed.productDesign] === 'string')
+      const validEvent = !parsed?.pendingEvent || (typeof parsed.pendingEvent.key === 'string' && Array.isArray(parsed.pendingEvent.choices) && parsed.pendingEvent.choices.length > 0)
+      if (!parsed || parsed.phase !== 'active' || !validNumbers || !validDesign || !validEvent || !Array.isArray(parsed.rivals) || !Array.isArray(parsed.logs) || !Array.isArray(parsed.history) || parsed.stageIndex < 0 || parsed.stageIndex >= 5 || parsed.quarter < 1) return
+      this.state = structuredClone(parsed)
+      this.mode = 'playing'
+      this.selectedDecision = 'precision'
+      this.world.setStage(this.state.stageIndex, currentStage(this.state).accent)
+      this.hooks.changed(this.state)
+      this.hooks.notice('event.resume')
+    } catch {
+      // Corrupt resume data is ignored; a fresh company remains available.
+    }
   }
 
   pause(): void {
@@ -93,6 +112,14 @@ export class CeoGame {
     if (this.mode !== 'playing' || this.state.campaignMode !== 'mastery') return
     this.state = setProductDesign(this.state, part, value)
     this.hooks.changed(this.state)
+  }
+
+  resolveEvent(choice: EventChoiceId): void {
+    if (this.mode !== 'playing') return
+    this.state = resolveEvent(this.state, choice)
+    if (this.state.phase !== 'active') this.mode = 'ended'
+    this.hooks.changed(this.state)
+    this.hooks.notice(this.state.lastEvent)
   }
 
   step(dt: number): void {

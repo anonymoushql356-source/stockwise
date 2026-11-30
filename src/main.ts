@@ -20,10 +20,12 @@ async function boot(): Promise<void> {
     resume: () => { game?.resume(); loop.paused = false; loop.resetAccumulator() },
     quit: () => { game?.toTitle(); loop.paused = false },
     reset: () => { game?.start() },
+    resumeRun: () => { if (save.data.ceoState) { game?.resumeSaved(save.data.ceoState); ui?.show('hud'); loop.paused = false; loop.resetAccumulator() } },
     commit: () => game?.commit(),
     continueFreePlay: () => { game?.continueFreePlay(); ui?.show('hud'); loop.paused = false; loop.resetAccumulator() },
     startMastery: branch => { game?.startMastery(branch); ui?.show('hud'); loop.paused = false; loop.resetAccumulator() },
     setProductDesign: (part, value) => game?.setProductDesign(part, value),
+    resolveEvent: choice => { game?.resolveEvent(choice); ui?.show('hud'); loop.paused = false; loop.resetAccumulator() },
     selectDecision: decision => game?.selectDecision(decision),
     settings: patch => {
       save.update(patch)
@@ -43,7 +45,7 @@ async function boot(): Promise<void> {
   if (save.data.quality === 'high' && loaded === 2) save.update({ quality: suggestQuality() })
   const renderer = new Renderer(canvas, save.data.quality)
   game = new CeoGame(renderer, {
-    changed: state => ui?.update(state, game?.mode ?? 'attract', game?.selectedDecision ?? 'precision'),
+      changed: state => { save.update({ ceoState: JSON.stringify(state) }); ui?.update(state, game?.mode ?? 'attract', game?.selectedDecision ?? 'precision') },
     notice: key => ui?.notify(key),
   })
   ui.update(game.state, game.mode, game.selectedDecision)

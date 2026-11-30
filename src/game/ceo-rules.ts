@@ -4,6 +4,8 @@ export type CampaignMode = 'campaign' | 'freeplay' | 'mastery'
 export type MasteryBranch = 'gpu' | 'cpu' | 'motherboard' | 'ai'
 export type ProductDesignPart = 'architecture' | 'memory' | 'power' | 'cooling' | 'node' | 'packaging'
 export type ProductDesign = Record<ProductDesignPart, string>
+export type EventChoiceId = 'choice-a' | 'choice-b' | 'choice-c'
+export type PendingEvent = { key: string; choices: EventChoiceId[] }
 
 export type Stage = {
   id: string
@@ -13,6 +15,7 @@ export type Stage = {
   targetResearch: number
   pressure: number
   accent: string
+  challengeKey: string
 }
 
 export type Rival = { name: string; share: number; trend: number }
@@ -41,16 +44,19 @@ export type CompanyState = {
   rivals: Rival[]
   rouletteSeed: number
   productDesign: ProductDesign
+  rivalMove: string
+  reasons: string[]
+  pendingEvent?: PendingEvent
 }
 
 export const CAMPAIGN_QUARTERS = 32
 
 export const STAGES: Stage[] = [
-  { id: 'silicon', nameKey: 'stage.silicon', node: '180 nm', targetShare: 20, targetResearch: 30, pressure: 3, accent: '#F2B84B' },
-  { id: 'mobile', nameKey: 'stage.mobile', node: '65 nm', targetShare: 30, targetResearch: 42, pressure: 5, accent: '#4ED8D0' },
-  { id: 'cloud', nameKey: 'stage.cloud', node: '14 nm', targetShare: 43, targetResearch: 56, pressure: 7, accent: '#82A9FF' },
-  { id: 'ai', nameKey: 'stage.ai', node: '5 nm', targetShare: 58, targetResearch: 70, pressure: 10, accent: '#D58CFF' },
-  { id: 'frontier', nameKey: 'stage.frontier', node: '1.4 nm', targetShare: 76, targetResearch: 86, pressure: 13, accent: '#FF8A5B' },
+  { id: 'silicon', nameKey: 'stage.silicon', node: '180 nm', targetShare: 20, targetResearch: 30, pressure: 3, accent: '#F2B84B', challengeKey: 'stage.silicon.challenge' },
+  { id: 'mobile', nameKey: 'stage.mobile', node: '65 nm', targetShare: 30, targetResearch: 42, pressure: 5, accent: '#4ED8D0', challengeKey: 'stage.mobile.challenge' },
+  { id: 'cloud', nameKey: 'stage.cloud', node: '14 nm', targetShare: 43, targetResearch: 56, pressure: 7, accent: '#82A9FF', challengeKey: 'stage.cloud.challenge' },
+  { id: 'ai', nameKey: 'stage.ai', node: '5 nm', targetShare: 58, targetResearch: 70, pressure: 10, accent: '#D58CFF', challengeKey: 'stage.ai.challenge' },
+  { id: 'frontier', nameKey: 'stage.frontier', node: '1.4 nm', targetShare: 76, targetResearch: 86, pressure: 13, accent: '#FF8A5B', challengeKey: 'stage.frontier.challenge' },
 ]
 
 const DECISION_EVENT_KEYS: Record<DecisionId, string> = {
@@ -100,6 +106,8 @@ const ROULETTE_EVENTS: RouletteEvent[] = [
   { key: 'event.shutdown', weight: 1, apply: state => { state.cash -= 1800; state.capacity -= 12; state.quality -= 8; state.reputation -= 5 } },
 ]
 
+const CHOICE_EVENTS = ['event.supplyChoice', 'event.customerChoice', 'event.engineerChoice', 'event.rivalChoice'] as const
+
 export function createCompany(): CompanyState {
   return {
     phase: 'active',
@@ -128,6 +136,8 @@ export function createCompany(): CompanyState {
     ],
     rouletteSeed: 17,
     productDesign: { ...DEFAULT_PRODUCT_DESIGN },
+    rivalMove: 'rival.quiet',
+    reasons: [],
   }
 }
 
@@ -146,11 +156,13 @@ function pickRouletteEvent(seed: number): RouletteEvent {
 
 export function commitQuarter(current: CompanyState, decision: DecisionId): QuarterResult {
   if (current.phase !== 'active') return { state: current, eventKey: current.lastEvent, stageAdvanced: false }
+  if (current.pendingEvent) return { state: current, eventKey: current.pendingEvent.key, stageAdvanced: false }
 
   const stage = STAGES[current.stageIndex]
   const next: CompanyState = structuredClone(current)
   next.quarter += 1
   next.momentum = 0
+  next.reasons = []
   next.lastEvent = DECISION_EVENT_KEYS[decision]
 
   if (next.campaignMode === 'mastery') {
@@ -161,18 +173,21 @@ export function commitQuarter(current: CompanyState, decision: DecisionId): Quar
     next.research += Math.max(0, Math.round(design.compatibility / 3))
     next.marketShare += Math.max(-2, Math.round((design.performance + design.compatibility - design.heat) / 12))
     next.valuation += design.performance * 180 + design.compatibility * 100
+    next.reasons.push(`design.${design.performance >= 30 ? 'performance' : 'balanced'}`)
   }
 
   if (decision === 'precision') {
     next.cash -= 1100 + stage.pressure * 55
     next.valuation += 1750 + next.research * 6
-    next.research += 8
+    const researchGain = Math.max(2, 8 - Math.floor(next.research / 25))
+    next.research += researchGain
     next.quality += 5
     next.capacity -= 2
     next.supply -= 3
     next.reputation += 4
-    next.marketShare += 2 + (next.quality >= 75 ? 1 : 0)
+    next.marketShare += Math.max(1, 2 - Math.floor(next.marketShare / 35)) + (next.quality >= 75 ? 1 : 0)
     next.momentum = 2
+    next.reasons.push(`reason.precision.${researchGain}`)
   } else if (decision === 'volume') {
     next.cash += 1500 + next.capacity * 10
     next.valuation += 2100
@@ -181,18 +196,22 @@ export function commitQuarter(current: CompanyState, decision: DecisionId): Quar
     next.capacity += 9
     next.supply -= 8 + stage.pressure * 0.3
     next.reputation -= 2
-    next.marketShare += 4 + (next.capacity >= 65 ? 1 : 0)
+    const shareGain = Math.max(1, 4 - Math.floor(next.marketShare / 25)) + (next.capacity >= 65 ? 1 : 0)
+    next.marketShare += shareGain
     next.momentum = 4
+    next.reasons.push(`reason.volume.${shareGain}`)
   } else {
     next.cash -= 420 + stage.pressure * 45
     next.valuation += 900
     next.research += 3
     next.quality += 1
     next.capacity += 3
-    next.supply += 12
+    const supplyGain = Math.max(3, 12 - Math.floor(next.supply / 20))
+    next.supply += supplyGain
     next.reputation += 2
     next.marketShare += 1
     next.momentum = 2
+    next.reasons.push(`reason.resilience.${supplyGain}`)
   }
 
   const rivalPressure = stage.pressure + Math.max(0, next.quarter - 4) * 0.45
@@ -202,11 +221,22 @@ export function commitQuarter(current: CompanyState, decision: DecisionId): Quar
     share: Math.round(clamp(rival.share + rival.trend + stage.pressure * 0.15 - next.momentum * 0.15 + (index === 0 ? 0.2 : 0), 5, 40)),
     trend: index === 2 && next.supply > 70 ? 0 : rival.trend,
   }))
+  const rivalIndex = (next.rouletteSeed + next.quarter) % next.rivals.length
+  const rival = next.rivals[rivalIndex]
+  if (next.marketShare > rival.share) {
+    next.rivalMove = `rival.${rival.name.toLowerCase()}.undercut`
+    next.rivalLead += 1
+  } else {
+    next.rivalMove = `rival.${rival.name.toLowerCase()}.launch`
+    next.rivalLead += 2
+  }
+  next.reasons.push(next.rivalMove)
 
   next.rouletteSeed += 1
   const rouletteEvent = pickRouletteEvent(next.rouletteSeed + next.quarter * 31 + decision.charCodeAt(0))
   rouletteEvent.apply(next, stage)
   next.lastEvent = rouletteEvent.key
+  if (next.quarter % 3 === 0) next.pendingEvent = { key: CHOICE_EVENTS[next.rouletteSeed % CHOICE_EVENTS.length], choices: ['choice-a', 'choice-b', 'choice-c'] }
 
   next.cash = Math.round(next.cash)
   next.valuation = Math.round(next.valuation)
@@ -246,6 +276,27 @@ export function commitQuarter(current: CompanyState, decision: DecisionId): Quar
 
   const eventKey = next.phase === 'complete' || next.phase === 'lost' ? next.lastEvent : stageAdvanced ? `stage.${STAGES[next.stageIndex].id}` : next.lastEvent
   return { state: next, eventKey, stageAdvanced }
+}
+
+export function resolveEvent(current: CompanyState, choice: EventChoiceId): CompanyState {
+  if (!current.pendingEvent) return current
+  const next = structuredClone(current)
+  next.pendingEvent = undefined
+  next.reasons = []
+  if (choice === 'choice-a') { next.cash -= 500; next.supply += 8; next.reasons.push('reason.choice.a') }
+  else if (choice === 'choice-b') { next.research += 5; next.reputation -= 2; next.cash -= 250; next.reasons.push('reason.choice.b') }
+  else { next.marketShare += 2; next.quality -= 4; next.capacity -= 3; next.reasons.push('reason.choice.c') }
+  next.cash = Math.round(next.cash)
+  next.research = Math.round(clamp(next.research))
+  next.supply = Math.round(clamp(next.supply))
+  next.reputation = Math.round(clamp(next.reputation))
+  next.marketShare = Math.round(clamp(next.marketShare))
+  next.quality = Math.round(clamp(next.quality))
+  next.capacity = Math.round(clamp(next.capacity))
+  next.lastEvent = `event.resolved.${choice.slice(-1)}`
+  if (next.cash <= 0) { next.cash = 0; next.phase = 'lost'; next.lastEvent = 'event.bankrupt' }
+  next.logs = [next.lastEvent, ...next.logs].slice(0, 5)
+  return next
 }
 
 export function currentStage(state: CompanyState): Stage {

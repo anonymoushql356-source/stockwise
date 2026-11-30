@@ -21,6 +21,7 @@ export type SaveData = {
   tutorialDone: boolean
   playerName: string
   leaderboard: ScoreEntry[]
+  ceoState: string
 }
 
 export const SAVE_KEY = 'game3d.save'
@@ -40,6 +41,7 @@ export function defaultSave(): SaveData {
     tutorialDone: false,
     playerName: 'PLAYER',
     leaderboard: [],
+    ceoState: '',
   }
 }
 
@@ -75,6 +77,7 @@ export function parseSave(raw: string | null): SaveData {
       .filter((e): e is ScoreEntry => !!e && typeof e === 'object' && typeof (e as ScoreEntry).name === 'string' && Number.isFinite((e as ScoreEntry).score))
       .map(e => ({ name: e.name.slice(0, 16), score: Math.max(0, Math.floor(e.score)), seconds: Number.isFinite(e.seconds) ? e.seconds : 0, at: Number.isFinite(e.at) ? e.at : 0 }))
       .slice(0, LEADERBOARD_SIZE),
+    ceoState: typeof data.ceoState === 'string' ? data.ceoState.slice(0, 200000) : base.ceoState,
   }
 }
 

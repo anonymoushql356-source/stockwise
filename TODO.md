@@ -45,3 +45,16 @@
 - Serve `public/manus-routes.json` with the single-page route declaration.
 - Keep the game offline with server/database disabled and no unrequested account or online systems.
 - Leave the foundation intentionally open for follow-up design decisions about full stages, rivals, products, markets, and campaign content.
+
+## Redesign outcomes implemented in this pass
+- Keep the core loop obvious within 10 seconds with a focus strip, one-to-three decision cards, a single commit action, and consequence reasons.
+- Apply diminishing returns to repeated precision, volume, and resilience strategies so one-stat spamming stops scaling.
+- Pause every three quarters for a costly event choice with three tradeoff responses; preserve bankruptcy if a response exhausts cash.
+- Show stage-specific challenges, visible rival launches/undercutting, and a live rival-fab market-share board.
+- Add a three-step guided first turn with step-specific localized copy and highlighted focus, decision, and commit controls.
+- Add compact animated resource deltas, reason chips, game-over cause/retry flow, milestone notices, and mobile-safe 44px controls.
+- Persist and resume active campaigns from localStorage with malformed snapshot guards.
+
+## Remaining delivery blockers
+- The requested destructive reset/push to an accessible GitHub repository remains blocked until the exact repository target and deletion payload are supplied and explicitly confirmed. The Manus canonical remote remains intact.
+- Full human visual playtest on a managed browser remains unavailable in this sandbox; automated tests, typecheck, and production build are clean.
