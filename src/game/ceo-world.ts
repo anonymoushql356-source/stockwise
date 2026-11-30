@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import type { ChipComponent, ChipComponentKind } from './ceo-rules'
 
 const COLORS = {
   void: new THREE.Color('#071018'),
@@ -17,6 +18,8 @@ export class CeoWorld {
   readonly scene = new THREE.Scene()
   readonly camera = new THREE.PerspectiveCamera(48, 1, 0.1, 180)
   private readonly factory = new THREE.Group()
+  private readonly designBay = new THREE.Group()
+  private readonly chipAssembly = new THREE.Group()
   private readonly animated: THREE.Object3D[] = []
   private readonly belts: THREE.Mesh[] = []
   private readonly stageLights: THREE.Mesh[] = []
@@ -26,6 +29,7 @@ export class CeoWorld {
   private elapsed = 0
   private targetAccent = COLORS.amber.clone()
   private currentAccent = COLORS.amber.clone()
+  private designRotation = 0
 
   constructor() {
     this.scene.background = COLORS.void.clone()
@@ -47,11 +51,14 @@ export class CeoWorld {
     warmFill.position.set(-13, 5, -4)
     this.scene.add(warmFill)
     this.scene.add(this.factory)
+    this.scene.add(this.designBay)
     this.heroFallback = this.addHeroMachine()
     this.loadGeneratedHero()
     this.buildHall()
     this.buildProductionCells()
     this.buildStageBeacon()
+    this.buildDesignBay()
+    this.designBay.visible = false
     this.camera.position.set(18, 12, 20)
     this.camera.lookAt(0, 3.5, 0)
   }
@@ -59,6 +66,35 @@ export class CeoWorld {
   setStage(stageIndex: number, accent: string): void {
     this.targetAccent.set(accent)
     for (const [i, light] of this.stageLights.entries()) light.visible = i <= stageIndex
+  }
+
+  setDesignBay(active: boolean): void {
+    this.designBay.visible = active
+    this.factory.visible = !active
+    if (active) {
+      this.camera.position.set(0, 5.5, 15)
+      this.camera.lookAt(0, 1.2, 0)
+    }
+  }
+
+  setDesignBayComponents(components: ChipComponent[]): void {
+    while (this.chipAssembly.children.length > 2) this.chipAssembly.remove(this.chipAssembly.children[this.chipAssembly.children.length - 1])
+    components.forEach((component, index) => {
+      const kind = component.kind as ChipComponentKind
+      const size = kind === 'cpu' || kind === 'ai' ? 1.2 : kind === 'gpu' ? 1.35 : 0.8
+      const block = new THREE.Mesh(new THREE.BoxGeometry(size, 0.18, size), material(kind === 'ai' ? COLORS.blue : kind === 'gpu' ? COLORS.amber : COLORS.cyan, 0.38, 0.28))
+      const angle = index * 2.399
+      const radius = Math.min(2.25, 0.7 + index * 0.18)
+      block.position.set(Math.cos(angle) * radius, 0.35 + (index % 3) * 0.08, Math.sin(angle) * radius)
+      block.userData.kind = kind
+      block.castShadow = true
+      this.chipAssembly.add(block)
+    })
+  }
+
+  rotateDesign(deltaX: number): void {
+    this.designRotation += deltaX * 0.008
+    this.chipAssembly.rotation.y = this.designRotation
   }
 
   update(dt: number, attract: boolean, activity = 0): void {
@@ -70,6 +106,7 @@ export class CeoWorld {
       item.position.y += Math.sin(this.elapsed * 1.5 + item.userData.phase) * dt * 0.02
     }
     this.heroFallback.rotation.y = Math.sin(this.elapsed * 0.18) * 0.04
+    if (this.designBay.visible) this.chipAssembly.rotation.y += dt * 0.08
     this.stageLights.forEach((light, i) => {
       const material = light.material as THREE.MeshStandardMaterial
       material.color.copy(this.currentAccent)
@@ -196,6 +233,28 @@ export class CeoWorld {
       this.factory.add(light)
       this.stageLights.push(light)
     }
+  }
+
+  private buildDesignBay(): void {
+    const floor = new THREE.Mesh(new THREE.CircleGeometry(8, 48), material(new THREE.Color('#101E28'), 0.78, 0.18))
+    floor.rotation.x = -Math.PI / 2
+    floor.position.y = -0.08
+    this.designBay.add(floor)
+    const die = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.32, 7.2), material(new THREE.Color('#263E48'), 0.32, 0.35))
+    die.position.y = 0.16
+    die.castShadow = true
+    this.chipAssembly.add(die)
+    const grid = new THREE.GridHelper(7, 14, '#4ED8D0', '#24424A')
+    grid.position.y = 0.34
+    grid.material.transparent = true
+    grid.material.opacity = 0.35
+    this.chipAssembly.add(grid)
+    this.chipAssembly.position.y = 0.8
+    this.designBay.add(this.chipAssembly)
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(4.8, 0.035, 8, 64), glow(COLORS.amber, 1.8))
+    ring.rotation.x = Math.PI / 2
+    ring.position.y = 0.02
+    this.designBay.add(ring)
   }
 
   private loadGeneratedHero(): void {

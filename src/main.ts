@@ -25,7 +25,18 @@ async function boot(): Promise<void> {
     continueFreePlay: () => { game?.continueFreePlay(); ui?.show('hud'); loop.paused = false; loop.resetAccumulator() },
     startMastery: branch => { game?.startMastery(branch); ui?.show('hud'); loop.paused = false; loop.resetAccumulator() },
     setProductDesign: (part, value) => game?.setProductDesign(part, value),
-    resolveEvent: choice => { game?.resolveEvent(choice); ui?.show('hud'); loop.paused = false; loop.resetAccumulator() },
+    resolveEvent: choice => { game?.resolveEvent(choice); if (game?.state.pendingDesign) ui?.show('design'); else ui?.show('hud'); loop.paused = false; loop.resetAccumulator() },
+    addChipComponent: kind => game?.addChipComponent(kind),
+    removeChipComponent: () => game?.removeChipComponent(),
+    resolveChipChallenge: () => {
+      game?.resolveChipChallenge()
+      if (game?.state.phase === 'complete') ui?.show('completion')
+      else if (game?.state.phase === 'lost') ui?.show('gameover')
+      else if (game?.state.pendingEvent) ui?.show('event')
+      else ui?.show('hud')
+      loop.paused = false
+      loop.resetAccumulator()
+    },
     selectDecision: decision => game?.selectDecision(decision),
     settings: patch => {
       save.update(patch)

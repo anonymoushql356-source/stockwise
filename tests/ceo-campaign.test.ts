@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CAMPAIGN_QUARTERS, commitQuarter, createCompany, resolveEvent } from '../src/game/ceo-rules'
+import { CAMPAIGN_QUARTERS, commitQuarter, createCompany, resolveChipChallenge, resolveEvent } from '../src/game/ceo-rules'
 
 describe('Silicon CEO campaign transitions', () => {
   it('can fail through bankruptcy before reaching Q32', () => {
@@ -17,6 +17,7 @@ describe('Silicon CEO campaign transitions', () => {
     while (state.quarter < CAMPAIGN_QUARTERS) {
       state = commitQuarter(state, 'volume').state
       if (state.pendingEvent) state = resolveEvent(state, 'choice-a')
+      if (state.pendingDesign) state = resolveChipChallenge(state)
       expect(state.quarter).toBeLessThanOrEqual(CAMPAIGN_QUARTERS)
     }
 
@@ -32,6 +33,7 @@ describe('Silicon CEO campaign transitions', () => {
     while (state.quarter < CAMPAIGN_QUARTERS) {
       state = commitQuarter(state, 'volume').state
       if (state.pendingEvent) state = resolveEvent(state, 'choice-a')
+      if (state.pendingDesign) state = resolveChipChallenge(state)
     }
     const result = commitQuarter(state, 'precision')
 

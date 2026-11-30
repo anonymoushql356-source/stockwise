@@ -6,6 +6,20 @@ export type ProductDesignPart = 'architecture' | 'memory' | 'power' | 'cooling' 
 export type ProductDesign = Record<ProductDesignPart, string>
 export type EventChoiceId = 'choice-a' | 'choice-b' | 'choice-c'
 export type PendingEvent = { key: string; choices: EventChoiceId[] }
+export type ChipComponentKind = 'cpu' | 'gpu' | 'ai' | 'cache' | 'memory' | 'io' | 'power' | 'cooling' | 'overclock'
+export type ChipComponent = { kind: ChipComponentKind; id: number }
+export type ChipChallenge = {
+  key: string
+  briefKey: string
+  quarter: number
+  budget: number
+  areaLimit: number
+  powerLimit: number
+  heatLimit: number
+  ghzTarget: number
+  components: ChipComponent[]
+}
+export type ChipMetrics = { performance: number; ghz: number; power: number; heat: number; cost: number; area: number; yield: number }
 
 export type Stage = {
   id: string
@@ -16,6 +30,7 @@ export type Stage = {
   pressure: number
   accent: string
   challengeKey: string
+  startQuarter: number
 }
 
 export type Rival = { name: string; share: number; trend: number }
@@ -47,16 +62,19 @@ export type CompanyState = {
   rivalMove: string
   reasons: string[]
   pendingEvent?: PendingEvent
+  pendingDesign?: ChipChallenge
+  chipScore: number
+  lastChipResult?: string
 }
 
 export const CAMPAIGN_QUARTERS = 32
 
 export const STAGES: Stage[] = [
-  { id: 'silicon', nameKey: 'stage.silicon', node: '180 nm', targetShare: 20, targetResearch: 30, pressure: 3, accent: '#F2B84B', challengeKey: 'stage.silicon.challenge' },
-  { id: 'mobile', nameKey: 'stage.mobile', node: '65 nm', targetShare: 30, targetResearch: 42, pressure: 5, accent: '#4ED8D0', challengeKey: 'stage.mobile.challenge' },
-  { id: 'cloud', nameKey: 'stage.cloud', node: '14 nm', targetShare: 43, targetResearch: 56, pressure: 7, accent: '#82A9FF', challengeKey: 'stage.cloud.challenge' },
-  { id: 'ai', nameKey: 'stage.ai', node: '5 nm', targetShare: 58, targetResearch: 70, pressure: 10, accent: '#D58CFF', challengeKey: 'stage.ai.challenge' },
-  { id: 'frontier', nameKey: 'stage.frontier', node: '1.4 nm', targetShare: 76, targetResearch: 86, pressure: 13, accent: '#FF8A5B', challengeKey: 'stage.frontier.challenge' },
+  { id: 'silicon', nameKey: 'stage.silicon', node: '180 nm', targetShare: 20, targetResearch: 30, pressure: 3, accent: '#F2B84B', challengeKey: 'stage.silicon.challenge', startQuarter: 1 },
+  { id: 'mobile', nameKey: 'stage.mobile', node: '65 nm', targetShare: 30, targetResearch: 42, pressure: 5, accent: '#4ED8D0', challengeKey: 'stage.mobile.challenge', startQuarter: 7 },
+  { id: 'cloud', nameKey: 'stage.cloud', node: '14 nm', targetShare: 43, targetResearch: 56, pressure: 7, accent: '#82A9FF', challengeKey: 'stage.cloud.challenge', startQuarter: 14 },
+  { id: 'ai', nameKey: 'stage.ai', node: '5 nm', targetShare: 58, targetResearch: 70, pressure: 10, accent: '#D58CFF', challengeKey: 'stage.ai.challenge', startQuarter: 21 },
+  { id: 'frontier', nameKey: 'stage.frontier', node: '1.4 nm', targetShare: 76, targetResearch: 86, pressure: 13, accent: '#FF8A5B', challengeKey: 'stage.frontier.challenge', startQuarter: 28 },
 ]
 
 const DECISION_EVENT_KEYS: Record<DecisionId, string> = {
@@ -108,6 +126,116 @@ const ROULETTE_EVENTS: RouletteEvent[] = [
 
 const CHOICE_EVENTS = ['event.supplyChoice', 'event.customerChoice', 'event.engineerChoice', 'event.rivalChoice'] as const
 
+const COMPONENT_EFFECTS: Record<ChipComponentKind, { performance: number; ghz: number; power: number; heat: number; cost: number; area: number; yield: number }> = {
+  cpu: { performance: 11, ghz: 0.35, power: 2, heat: 5, cost: 260, area: 10, yield: -1 },
+  gpu: { performance: 15, ghz: 0.1, power: 7, heat: 9, cost: 420, area: 14, yield: -2 },
+  ai: { performance: 19, ghz: 0.05, power: 9, heat: 12, cost: 520, area: 12, yield: -3 },
+  cache: { performance: 6, ghz: 0.12, power: 1, heat: 2, cost: 180, area: 8, yield: 0 },
+  memory: { performance: 8, ghz: 0, power: 2, heat: 3, cost: 220, area: 9, yield: -1 },
+  io: { performance: 5, ghz: 0, power: 1, heat: 1, cost: 120, area: 6, yield: 1 },
+  power: { performance: 0, ghz: 0, power: -4, heat: -3, cost: 240, area: 7, yield: 1 },
+  cooling: { performance: 2, ghz: 0.05, power: 1, heat: -10, cost: 300, area: 8, yield: 1 },
+  overclock: { performance: 16, ghz: 0.65, power: 5, heat: 16, cost: 180, area: 2, yield: -7 },
+}
+
+export function createChipChallenge(quarter: number): ChipChallenge {
+  const tier = quarter >= 28 ? 'board' : quarter >= 16 ? 'ai' : quarter >= 8 ? 'gpu' : 'cpu'
+  return {
+    key: `chip.${tier}`,
+    briefKey: `chip.${tier}.brief`,
+    quarter,
+    budget: 950 + quarter * 28,
+    areaLimit: 38 + Math.floor(quarter / 4) * 2,
+    powerLimit: tier === 'cpu' ? 15 : tier === 'gpu' ? 42 : tier === 'ai' ? 65 : 92,
+    heatLimit: tier === 'cpu' ? 62 : tier === 'gpu' ? 72 : tier === 'ai' ? 78 : 84,
+    ghzTarget: tier === 'cpu' ? 3.5 : tier === 'gpu' ? 2.8 : tier === 'ai' ? 2.4 : 2.2,
+    components: [],
+  }
+}
+
+export function chipMetrics(challenge: ChipChallenge): ChipMetrics {
+  const totals = challenge.components.reduce((total, component) => {
+    const effect = COMPONENT_EFFECTS[component.kind]
+    return {
+      performance: total.performance + effect.performance,
+      ghz: total.ghz + effect.ghz,
+      power: total.power + effect.power,
+      heat: total.heat + effect.heat,
+      cost: total.cost + effect.cost,
+      area: total.area + effect.area,
+      yield: total.yield + effect.yield,
+    }
+  }, { performance: 0, ghz: 0, power: 0, heat: 0, cost: 0, area: 0, yield: 0 })
+  const thermalThrottle = Math.max(0, totals.heat - challenge.heatLimit) * 0.035
+  return {
+    performance: Math.max(0, Math.round(50 + totals.performance - thermalThrottle * 25)),
+    ghz: Math.max(0, Number((2.4 + totals.ghz - thermalThrottle).toFixed(2))),
+    power: Math.max(0, Math.round(8 + totals.power)),
+    heat: Math.max(0, Math.round(35 + totals.heat)),
+    cost: Math.round(totals.cost),
+    area: Math.round(totals.area),
+    yield: Math.round(clamp(96 + totals.yield - Math.max(0, totals.heat - challenge.heatLimit) * 0.6)),
+  }
+}
+
+export function addChipComponent(current: CompanyState, kind: ChipComponentKind): CompanyState {
+  if (!current.pendingDesign || !COMPONENT_EFFECTS[kind]) return current
+  const next = structuredClone(current)
+  const design = next.pendingDesign!
+  design.components.push({ kind, id: design.components.length + 1 })
+  return next
+}
+
+export function removeLastChipComponent(current: CompanyState): CompanyState {
+  if (!current.pendingDesign || current.pendingDesign.components.length === 0) return current
+  const next = structuredClone(current)
+  const design = next.pendingDesign!
+  design.components.pop()
+  return next
+}
+
+export function resolveChipChallenge(current: CompanyState): CompanyState {
+  if (!current.pendingDesign) return current
+  const challenge = current.pendingDesign
+  const next = structuredClone(current)
+  const metrics = chipMetrics(challenge)
+  const passed = metrics.ghz >= challenge.ghzTarget && metrics.power <= challenge.powerLimit && metrics.heat <= challenge.heatLimit && metrics.cost <= challenge.budget && metrics.area <= challenge.areaLimit
+  const score = Math.max(0, Math.round(metrics.performance + metrics.yield * 0.5 - Math.max(0, metrics.cost - challenge.budget) / 20 - Math.max(0, metrics.heat - challenge.heatLimit) * 2))
+  next.pendingDesign = undefined
+  next.chipScore = score
+  next.lastChipResult = passed ? 'chip.pass' : 'chip.fail'
+  next.reasons = [passed ? 'reason.chipPass' : 'reason.chipFail', `reason.chipScore.${Math.min(5, Math.floor(score / 25))}`]
+  if (passed) {
+    next.cash += 900 + score * 8
+    next.valuation += 1800 + score * 14
+    next.reputation += 5
+    next.marketShare += 2
+    next.quality += Math.round(metrics.yield / 30)
+    next.rivalLead = Math.max(1, next.rivalLead - 2)
+  } else {
+    next.cash -= 650
+    next.valuation -= 900
+    next.reputation -= 4
+    next.rivalLead += 3
+    next.quality -= 3
+  }
+  next.cash = Math.round(next.cash)
+  next.valuation = Math.round(next.valuation)
+  next.reputation = Math.round(clamp(next.reputation))
+  next.marketShare = Math.round(clamp(next.marketShare))
+  next.quality = Math.round(clamp(next.quality))
+  next.rivalLead = Math.round(clamp(next.rivalLead, 1, 30))
+  next.lastEvent = next.lastChipResult
+  next.logs = [next.lastEvent, ...next.logs].slice(0, 5)
+  if (next.cash <= 0) { next.cash = 0; next.phase = 'lost'; next.lastEvent = 'event.bankrupt' }
+  if (next.phase === 'active' && next.campaignMode === 'campaign' && next.quarter >= CAMPAIGN_QUARTERS) {
+    next.campaignScore = Math.max(0, Math.round(next.valuation / 1000 + next.marketShare * 10 + next.research * 3 + next.reputation * 2 - next.rivalLead * 5 + next.chipScore))
+    next.phase = 'complete'
+    next.lastEvent = 'event.campaignComplete'
+  }
+  return next
+}
+
 export function createCompany(): CompanyState {
   return {
     phase: 'active',
@@ -138,6 +266,7 @@ export function createCompany(): CompanyState {
     productDesign: { ...DEFAULT_PRODUCT_DESIGN },
     rivalMove: 'rival.quiet',
     reasons: [],
+    chipScore: 0,
   }
 }
 
@@ -165,7 +294,7 @@ export function commitQuarter(current: CompanyState, decision: DecisionId): Quar
   next.reasons = []
   next.lastEvent = DECISION_EVENT_KEYS[decision]
 
-  if (next.campaignMode === 'mastery') {
+  if (next.campaignMode === 'campaign' || next.campaignMode === 'freeplay' || next.campaignMode === 'mastery') {
     const design = productDesignEffects(next.productDesign)
     next.cash -= design.cost
     next.cash += design.performance * 45 - design.heat * 25
@@ -236,7 +365,8 @@ export function commitQuarter(current: CompanyState, decision: DecisionId): Quar
   const rouletteEvent = pickRouletteEvent(next.rouletteSeed + next.quarter * 31 + decision.charCodeAt(0))
   rouletteEvent.apply(next, stage)
   next.lastEvent = rouletteEvent.key
-  if (next.quarter % 3 === 0) next.pendingEvent = { key: CHOICE_EVENTS[next.rouletteSeed % CHOICE_EVENTS.length], choices: ['choice-a', 'choice-b', 'choice-c'] }
+  if (next.quarter % 3 === 0 && next.quarter < CAMPAIGN_QUARTERS) next.pendingEvent = { key: CHOICE_EVENTS[next.rouletteSeed % CHOICE_EVENTS.length], choices: ['choice-a', 'choice-b', 'choice-c'] }
+  if (next.quarter % 4 === 0 && next.campaignMode !== 'freeplay') next.pendingDesign = createChipChallenge(next.quarter)
 
   next.cash = Math.round(next.cash)
   next.valuation = Math.round(next.valuation)
@@ -250,8 +380,7 @@ export function commitQuarter(current: CompanyState, decision: DecisionId): Quar
   next.history = [...next.history.slice(-11), next.marketShare]
 
   let stageAdvanced = false
-  const currentStage = STAGES[next.stageIndex]
-  if (next.marketShare >= currentStage.targetShare && next.research >= currentStage.targetResearch && next.stageIndex < STAGES.length - 1) {
+  if (next.stageIndex < STAGES.length - 1 && next.quarter >= STAGES[next.stageIndex + 1].startQuarter) {
     next.stageIndex += 1
     next.selectedNode = STAGES[next.stageIndex].node
     next.reputation = clamp(next.reputation + 5)
@@ -265,7 +394,7 @@ export function commitQuarter(current: CompanyState, decision: DecisionId): Quar
     next.phase = 'lost'
     next.lastEvent = 'event.bankrupt'
     next.logs = ['event.bankrupt', ...next.logs].slice(0, 5)
-  } else if (next.campaignMode === 'campaign' && next.quarter >= CAMPAIGN_QUARTERS) {
+  } else if (next.campaignMode === 'campaign' && next.quarter >= CAMPAIGN_QUARTERS && !next.pendingDesign) {
     next.campaignScore = Math.max(0, Math.round(next.valuation / 1000 + next.marketShare * 10 + next.research * 3 + next.reputation * 2 - next.rivalLead * 5))
     next.phase = 'complete'
     next.lastEvent = 'event.campaignComplete'

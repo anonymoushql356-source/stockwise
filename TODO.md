@@ -58,3 +58,13 @@
 ## Remaining delivery blockers
 - The requested destructive reset/push to an accessible GitHub repository remains blocked until the exact repository target and deletion payload are supplied and explicitly confirmed. The Manus canonical remote remains intact.
 - Full human visual playtest on a managed browser remains unavailable in this sandbox; automated tests, typecheck, and production build are clean.
+
+## Attached redesign specification outcomes
+- The campaign now displays year and quarter telemetry and progresses through exactly 32 quarters unless bankruptcy occurs.
+- The five stages are paced across Q1–Q6, Q7–Q13, Q14–Q20, Q21–Q27, and Q28–Q32; a deterministic full-run simulation reaches Q32 with all five stages.
+- The main HUD no longer contains the roadmap rail. A dedicated Roadmap screen shows all 32 quarters, completion/current/upcoming status, stage colors, and Q4/Q8/Q12… chip challenge markers.
+- Every fourth quarter pauses for a mandatory client chip brief. The 3D design bay uses a Three.js rotatable die with tap-to-place component blocks, live performance/GHz/power/heat/cost/area/yield metrics, limit warnings, pass/fail feedback, and company consequences.
+- CPU, GPU, AI, cache, memory, I/O, power delivery, cooling, and overclock components have real cost, area, power, heat, performance, frequency, and yield tradeoffs. Ordinary quarters retain 2D product-direction controls.
+- The final Q32 chip challenge resolves before campaign score/completion appears. Quarterly event choices remain separate and can follow a chip challenge when both systems trigger.
+
+The implementation is validated by typecheck, production build, the complete existing 81-test suite, and a dedicated full-run simulation. A managed-browser visual playtest remains unavailable in this sandbox, so visual polish and touch feel are code-reviewed rather than manually exercised.
