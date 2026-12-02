@@ -1,11 +1,12 @@
 import type { Quality } from '../engine/save'
 import type { Renderer } from '../engine/renderer'
-import { addChipComponent, commitQuarter, createCompany, currentStage, removeLastChipComponent, resolveChipChallenge, resolveEvent, setProductDesign, type ChipComponentKind, type CompanyState, type DecisionId, type EventChoiceId, type MasteryBranch, type ProductDesignPart } from './ceo-rules'
+import { addChipComponent, applyFabAction, commitQuarter, createCompany, currentStage, removeLastChipComponent, resolveChipChallenge, resolveEvent, setProductDesign, type ChipComponentKind, type CompanyState, type DecisionId, type EventChoiceId, type FabActionId, type MasteryBranch, type ProductDesignPart } from './ceo-rules'
 import { CeoWorld } from './ceo-world'
 
 export type CeoGameHooks = {
   changed(state: CompanyState): void
   notice(key: string): void
+  inspected?(key: string): void
 }
 
 export type CeoMode = 'attract' | 'playing' | 'paused' | 'ended'
@@ -28,7 +29,10 @@ export class CeoGame {
     this.renderer.canvas.addEventListener('click', event => {
       if (this.mode !== 'playing') return
       const key = this.world.inspect(event.clientX, event.clientY, this.renderer.canvas.getBoundingClientRect())
-      if (key) this.hooks.notice(key)
+      if (key) {
+        this.hooks.inspected?.(key)
+        this.hooks.notice(key)
+      }
     })
     this.renderer.canvas.addEventListener('pointerdown', event => {
       if (this.state.pendingDesign) this.designPointerX = event.clientX
@@ -61,7 +65,7 @@ export class CeoGame {
       const validEvent = !parsed?.pendingEvent || (typeof parsed.pendingEvent.key === 'string' && Array.isArray(parsed.pendingEvent.choices) && parsed.pendingEvent.choices.length > 0)
       const validChallenge = !parsed?.pendingDesign || (typeof parsed.pendingDesign.key === 'string' && typeof parsed.pendingDesign.briefKey === 'string' && [parsed.pendingDesign.quarter, parsed.pendingDesign.budget, parsed.pendingDesign.areaLimit, parsed.pendingDesign.powerLimit, parsed.pendingDesign.heatLimit, parsed.pendingDesign.ghzTarget].every(value => typeof value === 'number' && Number.isFinite(value)) && Array.isArray(parsed.pendingDesign.components))
       if (!parsed || parsed.phase !== 'active' || !validNumbers || !validDesign || !validEvent || !validChallenge || !Array.isArray(parsed.rivals) || !Array.isArray(parsed.logs) || !Array.isArray(parsed.history) || parsed.stageIndex < 0 || parsed.stageIndex >= 5 || parsed.quarter < 1) return
-      this.state = { ...structuredClone(parsed), chipScore: typeof parsed.chipScore === 'number' && Number.isFinite(parsed.chipScore) ? parsed.chipScore : 0 }
+      this.state = { ...structuredClone(parsed), chipScore: typeof parsed.chipScore === 'number' && Number.isFinite(parsed.chipScore) ? parsed.chipScore : 0, fabActionUsed: parsed.fabActionUsed === true }
       this.mode = 'playing'
       this.selectedDecision = 'precision'
       this.world.setStage(this.state.stageIndex, currentStage(this.state).accent)
@@ -94,6 +98,16 @@ export class CeoGame {
     if (this.mode !== 'playing') return
     this.selectedDecision = decision
     this.hooks.changed(this.state)
+  }
+
+  fabAction(action: FabActionId): void {
+    if (this.mode !== 'playing' || this.state.pendingDesign) return
+    const next = applyFabAction(this.state, action)
+    if (next === this.state) return
+    this.state = next
+    if (this.state.phase !== 'active') this.mode = 'ended'
+    this.hooks.changed(this.state)
+    this.hooks.notice(this.state.lastEvent)
   }
 
   commit(): void {

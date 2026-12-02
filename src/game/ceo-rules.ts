@@ -1,4 +1,5 @@
-export type DecisionId = 'precision' | 'volume' | 'resilience'
+export type DecisionId = 'precision' | 'volume' | 'resilience' | 'partnership' | 'automation' | 'premium'
+export type FabActionId = 'calibrate' | 'reroute' | 'expedite'
 export type CompanyPhase = 'active' | 'won' | 'lost' | 'complete'
 export type CampaignMode = 'campaign' | 'freeplay' | 'mastery'
 export type MasteryBranch = 'gpu' | 'cpu' | 'motherboard' | 'ai'
@@ -61,6 +62,7 @@ export type CompanyState = {
   productDesign: ProductDesign
   rivalMove: string
   reasons: string[]
+  fabActionUsed: boolean
   pendingEvent?: PendingEvent
   pendingDesign?: ChipChallenge
   chipScore: number
@@ -81,6 +83,9 @@ const DECISION_EVENT_KEYS: Record<DecisionId, string> = {
   precision: 'event.precision',
   volume: 'event.volume',
   resilience: 'event.resilience',
+  partnership: 'event.partnership',
+  automation: 'event.automation',
+  premium: 'event.premium',
 }
 
 const clamp = (value: number, min = 0, max = 100): number => Math.min(max, Math.max(min, value))
@@ -136,6 +141,41 @@ const COMPONENT_EFFECTS: Record<ChipComponentKind, { performance: number; ghz: n
   power: { performance: 0, ghz: 0, power: -4, heat: -3, cost: 240, area: 7, yield: 1 },
   cooling: { performance: 2, ghz: 0.05, power: 1, heat: -10, cost: 300, area: 8, yield: 1 },
   overclock: { performance: 16, ghz: 0.65, power: 5, heat: 16, cost: 180, area: 2, yield: -7 },
+}
+
+export function applyFabAction(current: CompanyState, action: FabActionId): CompanyState {
+  if (current.phase !== 'active' || current.fabActionUsed) return current
+  const next = structuredClone(current)
+  next.fabActionUsed = true
+  if (action === 'calibrate') {
+    next.cash -= 260
+    next.quality += 4
+    next.research += 1
+  } else if (action === 'reroute') {
+    next.cash -= 120
+    next.capacity -= 1
+    next.supply += 7
+    next.reputation += 1
+  } else {
+    next.cash -= 380
+    next.capacity -= 2
+    next.marketShare += 1
+    next.valuation += 650
+  }
+  next.cash = Math.round(next.cash)
+  next.quality = Math.round(clamp(next.quality))
+  next.research = Math.round(clamp(next.research))
+  next.capacity = Math.round(clamp(next.capacity))
+  next.supply = Math.round(clamp(next.supply))
+  next.marketShare = Math.round(clamp(next.marketShare))
+  next.reputation = Math.round(clamp(next.reputation))
+  next.reasons = [`reason.fab.${action}`, ...next.reasons].slice(0, 4)
+  if (next.cash <= 0) {
+    next.cash = 0
+    next.phase = 'lost'
+    next.lastEvent = 'event.bankrupt'
+  }
+  return next
 }
 
 export function createChipChallenge(quarter: number): ChipChallenge {
@@ -266,6 +306,7 @@ export function createCompany(): CompanyState {
     productDesign: { ...DEFAULT_PRODUCT_DESIGN },
     rivalMove: 'rival.quiet',
     reasons: [],
+    fabActionUsed: false,
     chipScore: 0,
   }
 }
@@ -292,6 +333,7 @@ export function commitQuarter(current: CompanyState, decision: DecisionId): Quar
   next.quarter += 1
   next.momentum = 0
   next.reasons = []
+  next.fabActionUsed = false
   next.lastEvent = DECISION_EVENT_KEYS[decision]
 
   if (next.campaignMode === 'campaign' || next.campaignMode === 'freeplay' || next.campaignMode === 'mastery') {
@@ -329,7 +371,7 @@ export function commitQuarter(current: CompanyState, decision: DecisionId): Quar
     next.marketShare += shareGain
     next.momentum = 4
     next.reasons.push(`reason.volume.${shareGain}`)
-  } else {
+  } else if (decision === 'resilience') {
     next.cash -= 420 + stage.pressure * 45
     next.valuation += 900
     next.research += 3
@@ -341,6 +383,34 @@ export function commitQuarter(current: CompanyState, decision: DecisionId): Quar
     next.marketShare += 1
     next.momentum = 2
     next.reasons.push(`reason.resilience.${supplyGain}`)
+  } else if (decision === 'partnership') {
+    next.cash += 520
+    next.valuation += 1250
+    next.research += 2
+    next.marketShare += 2
+    next.reputation += 3
+    next.supply -= 3
+    next.momentum = 2
+    next.reasons.push('reason.partnership')
+  } else if (decision === 'automation') {
+    next.cash -= 760
+    next.valuation += 1500
+    next.research += 2
+    next.quality += 3
+    next.capacity += 11
+    next.supply -= 2
+    next.momentum = 3
+    next.reasons.push('reason.automation')
+  } else {
+    next.cash -= 900
+    next.valuation += 2700
+    next.research += 1
+    next.quality += 6
+    next.capacity -= 2
+    next.marketShare += 3
+    next.reputation += 1
+    next.momentum = 3
+    next.reasons.push('reason.premium')
   }
 
   const rivalPressure = stage.pressure + Math.max(0, next.quarter - 4) * 0.45
@@ -466,13 +536,33 @@ export function decisionPreview(current: CompanyState, decision: DecisionId): De
     preview.supply -= 8 + stage.pressure * 0.3
     preview.share += Math.max(1, 4 - Math.floor(current.marketShare / 25)) + (current.capacity >= 65 ? 1 : 0)
     preview.risk = 'quality'
-  } else {
+  } else if (decision === 'resilience') {
     preview.cash -= 420 + stage.pressure * 45
     preview.research += 3
     preview.quality += 1
     preview.supply += Math.max(3, 12 - Math.floor(current.supply / 20))
     preview.share += 1
     preview.risk = 'supply'
+  } else if (decision === 'partnership') {
+    preview.cash += 520
+    preview.share += 2
+    preview.research += 2
+    preview.quality += 1
+    preview.supply -= 3
+    preview.risk = 'supply'
+  } else if (decision === 'automation') {
+    preview.cash -= 760
+    preview.share += 1
+    preview.research += 2
+    preview.quality += 3
+    preview.supply -= 2
+    preview.risk = 'cash'
+  } else {
+    preview.cash -= 900
+    preview.share += 3
+    preview.research += 1
+    preview.quality += 6
+    preview.risk = 'quality'
   }
   return {
     ...preview,

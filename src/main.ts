@@ -22,6 +22,7 @@ async function boot(): Promise<void> {
     reset: () => { game?.start() },
     resumeRun: () => { if (save.data.ceoState) { game?.resumeSaved(save.data.ceoState); ui?.show('hud'); loop.paused = false; loop.resetAccumulator() } },
     commit: () => game?.commit(),
+    fabAction: action => game?.fabAction(action),
     continueFreePlay: () => { game?.continueFreePlay(); ui?.show('hud'); loop.paused = false; loop.resetAccumulator() },
     startMastery: branch => { game?.startMastery(branch); ui?.show('hud'); loop.paused = false; loop.resetAccumulator() },
     setProductDesign: (part, value) => game?.setProductDesign(part, value),
@@ -58,6 +59,7 @@ async function boot(): Promise<void> {
   game = new CeoGame(renderer, {
       changed: state => { save.update({ ceoState: JSON.stringify(state) }); ui?.update(state, game?.mode ?? 'attract', game?.selectedDecision ?? 'precision') },
     notice: key => ui?.notify(key),
+    inspected: key => ui?.showFabConsole(key),
   })
   ui.update(game.state, game.mode, game.selectedDecision)
 

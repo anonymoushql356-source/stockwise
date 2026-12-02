@@ -81,15 +81,49 @@ export class CeoWorld {
     while (this.chipAssembly.children.length > 2) this.chipAssembly.remove(this.chipAssembly.children[this.chipAssembly.children.length - 1])
     components.forEach((component, index) => {
       const kind = component.kind as ChipComponentKind
-      const size = kind === 'cpu' || kind === 'ai' ? 1.2 : kind === 'gpu' ? 1.35 : 0.8
-      const block = new THREE.Mesh(new THREE.BoxGeometry(size, 0.18, size), material(kind === 'ai' ? COLORS.blue : kind === 'gpu' ? COLORS.amber : COLORS.cyan, 0.38, 0.28))
+      const accent = kind === 'ai' ? COLORS.blue : kind === 'gpu' ? COLORS.amber : kind === 'cooling' ? COLORS.white : COLORS.cyan
+      const block = this.buildPackage(kind, accent)
       const angle = index * 2.399
       const radius = Math.min(2.25, 0.7 + index * 0.18)
       block.position.set(Math.cos(angle) * radius, 0.35 + (index % 3) * 0.08, Math.sin(angle) * radius)
       block.userData.kind = kind
-      block.castShadow = true
+      block.traverse(object => { object.userData.kind = kind; object.castShadow = true })
       this.chipAssembly.add(block)
     })
+  }
+
+  private buildPackage(kind: ChipComponentKind, accent: THREE.Color): THREE.Group {
+    const group = new THREE.Group()
+    const wide = kind === 'gpu' || kind === 'memory' || kind === 'io'
+    const size = kind === 'cpu' || kind === 'ai' ? 1.2 : wide ? 1.35 : 0.82
+    const body = new THREE.Mesh(new THREE.BoxGeometry(size, 0.18, size), material(accent, 0.38, 0.28))
+    group.add(body)
+    if (kind === 'ai') {
+      const core = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.16, 6), glow(COLORS.blue, 1.2))
+      core.position.y = 0.15
+      group.add(core)
+    } else if (kind === 'cooling') {
+      for (let i = -2; i <= 2; i += 1) {
+        const fin = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.22, size), material(COLORS.white, 0.55, 0.72))
+        fin.position.set(i * 0.16, 0.15, 0)
+        group.add(fin)
+      }
+    } else if (kind === 'power') {
+      const coil = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.06, 8, 18), glow(COLORS.amber, 0.8))
+      coil.rotation.x = Math.PI / 2
+      coil.position.y = 0.16
+      group.add(coil)
+    } else {
+      const pinMaterial = material(COLORS.white, 0.45, 0.62)
+      for (let i = -2; i <= 2; i += 1) {
+        const pinA = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.04, 0.18), pinMaterial)
+        pinA.position.set(i * 0.16, 0.12, size * 0.5 + 0.05)
+        const pinB = pinA.clone()
+        pinB.position.z = -size * 0.5 - 0.05
+        group.add(pinA, pinB)
+      }
+    }
+    return group
   }
 
   rotateDesign(deltaX: number): void {

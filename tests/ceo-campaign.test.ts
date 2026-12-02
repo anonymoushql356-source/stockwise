@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CAMPAIGN_QUARTERS, commitQuarter, createCompany, decisionPreview, resolveChipChallenge, resolveEvent } from '../src/game/ceo-rules'
+import { CAMPAIGN_QUARTERS, applyFabAction, commitQuarter, createCompany, decisionPreview, resolveChipChallenge, resolveEvent } from '../src/game/ceo-rules'
 
 describe('Silicon CEO campaign transitions', () => {
   it('can fail through bankruptcy before reaching Q32', () => {
@@ -55,4 +55,33 @@ describe('Silicon CEO campaign transitions', () => {
     expect(volume.risk).toBe('quality')
     expect(resilience.risk).toBe('supply')
   })
+
+  it('offers diversified strategy lanes with distinct operating previews', () => {
+    const state = createCompany()
+    const partnership = decisionPreview(state, 'partnership')
+    const automation = decisionPreview(state, 'automation')
+    const premium = decisionPreview(state, 'premium')
+
+    expect(partnership.share).toBeGreaterThan(resilienceShare(state))
+    expect(automation.cash).toBeLessThan(partnership.cash)
+    expect(automation.quality).toBeGreaterThan(0)
+    expect(premium.share).toBeGreaterThan(automation.share)
+    expect(premium.risk).toBe('quality')
+  })
+
+  it('allows one real fab intervention per quarter and blocks duplicates', () => {
+    const state = createCompany()
+    const rerouted = applyFabAction(state, 'reroute')
+    expect(rerouted.fabActionUsed).toBe(true)
+    expect(rerouted.supply).toBeGreaterThan(state.supply)
+    expect(applyFabAction(rerouted, 'calibrate')).toBe(rerouted)
+
+    const nextQuarter = commitQuarter(rerouted, 'resilience').state
+    expect(nextQuarter.fabActionUsed).toBe(false)
+    expect(applyFabAction(nextQuarter, 'calibrate').quality).toBeGreaterThan(nextQuarter.quality)
+  })
 })
+
+function resilienceShare(state: ReturnType<typeof createCompany>): number {
+  return decisionPreview(state, 'resilience').share
+}

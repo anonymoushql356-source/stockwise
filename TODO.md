@@ -74,4 +74,12 @@
 - Honor the persisted Reduce Motion setting in the Three.js world by suppressing ambient prop, camera, and design-bay motion without disabling direct chip rotation.
 - Maintain English/Simplified Chinese key parity and validate the refined build with typecheck, 82 tests, localization parity, and the production build.
 
-The implementation is validated by typecheck, production build, the complete existing 81-test suite, and a dedicated full-run simulation. A managed-browser visual playtest remains unavailable in this sandbox, so visual polish and touch feel are code-reviewed rather than manually exercised.
+The implementation is validated by typecheck, production build, the complete existing 84-test suite, and a dedicated full-run simulation. A managed-browser visual playtest remains unavailable in this sandbox, so visual polish and touch feel are code-reviewed rather than manually exercised.
+
+## Interaction expansion outcomes
+- Add partnership, automation, and premium-platform lanes with distinct previews and quarterly economics, bringing the command layer to six strategic alternatives.
+- Add persisted one-per-quarter Live Fab interventions with direct UI action handling and simulation effects.
+- Make fab inspection actionable through a compact console rather than a passive notice.
+- Differentiate Q4/Q8/Q12… package geometry with procedural Three.js components for AI, cooling, power, and general package families.
+- Keep fab/challenge trays compact and dismissible/collapsible after information is shown.
+- Validate the interaction expansion with typecheck, 84 tests, localization parity, production build, desktop/mobile smoke, and `git diff --check`.
