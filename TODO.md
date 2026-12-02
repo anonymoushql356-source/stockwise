@@ -82,9 +82,9 @@ The implementation is validated by typecheck, production build, the complete exi
 - Make fab inspection actionable through a compact console rather than a passive notice.
 - Differentiate Q4/Q8/Q12… package geometry with procedural Three.js components for AI, cooling, power, and general package families.
 - Keep fab/challenge trays compact and dismissible/collapsible after information is shown.
-- Validate the interaction expansion with typecheck, 84 tests, localization parity, production build, desktop/mobile smoke, and `git diff --check`.
+- Validate the interaction expansion with typecheck, 87 tests, localization parity, production build, desktop/mobile smoke, and `git diff --check`.
 - Add a −$3,000 emergency credit buffer so short-term negative cash is recoverable while genuine insolvency remains a possible loss condition.
-- Validate both recoverable debt and bankruptcy beyond the credit limit across the authoritative rules paths; current suite: 85 tests.
+- Validate both recoverable debt and bankruptcy beyond the credit limit across the authoritative rules paths; current suite: 87 tests.
 
 ## Chained-choice and progression outcomes
 - Replace the six simultaneously visible lanes with exactly four deterministic options per quarter.
