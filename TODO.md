@@ -94,3 +94,9 @@ The implementation is validated by typecheck, production build, the complete exi
 - Make the Live Fab directly usable through station buttons and raycast inspection; dismiss the console after action or page changes.
 - Add six visible milestone achievements with animated unlock feedback.
 - Simplify the SC logo into a circuit-style tech mark and validate the desktop/mobile smoke flow; current suite: 87 tests.
+
+## Post-quarter recap outcome
+- Add a transient board readout after every committed quarter before the next decision or pending event.
+- Show exact cash, line-yield/quality, and market-share deltas with before → after values, color-coded for gains and losses.
+- Keep the recap handoff compatible with quarter events, Q32 completion, bankruptcy, mobile layouts, and both localization catalogs.
+- Validate recap visibility and continuation in browser smoke; localization catalogs now contain 278 matching keys.

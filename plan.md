@@ -127,3 +127,5 @@ The cash-flow model now includes a bounded emergency credit facility: temporary 
 ## Chained choices and progression pass
 
 The Live Fab now has explicit station controls in addition to 3D raycast inspection, and its intervention console dismisses after an action or when leaving the fab page. Onboarding dismisses as soon as the player makes a meaningful interaction. The previous chip lab is removed from the active flow; strategy cards apply hardware presets and explain their design direction inline. Six milestone achievements are visible in the HUD, with a motion unlock treatment for newly earned milestones. The SC mark is now a minimal circuit-style badge rather than a rotated tile.
+
+Each committed quarter now pauses on a compact board recap before the next decision, event, or end-state screen. The recap computes before/after deltas from authoritative state and shows cash, line yield/quality, and market-share impacts, including exact values on both sides of the change. The readout is localized, responsive, and covered by browser smoke checks.

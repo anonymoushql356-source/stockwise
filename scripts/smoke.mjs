@@ -40,6 +40,7 @@ async function active(page, screen) {
 }
 
 async function settleOverlays(page) {
+  if (await active(page, 'recap')) await page.click('[data-screen="recap"] [data-action="continue-recap"]')
   if (await active(page, 'event')) await page.click('[data-screen="event"] [data-action="event-choice"][data-choice="choice-a"]')
   if (!(await active(page, 'hud'))) await page.waitForSelector('[data-screen="hud"].is-active')
 }
@@ -87,6 +88,10 @@ try {
   for (let quarter = 0; quarter < 3; quarter += 1) {
     await page.locator('[data-decision]').first().click()
     await page.click('[data-action="commit"]')
+    if (!(await active(page, 'recap'))) throw new Error('post-quarter recap did not render')
+    if (!(await page.locator('[data-slot="recap-cash-delta"]').count())) throw new Error('cash recap impact did not render')
+    if (!(await page.locator('[data-slot="recap-yield-delta"]').count())) throw new Error('yield recap impact did not render')
+    if (!(await page.locator('[data-slot="recap-share-delta"]').count())) throw new Error('market-share recap impact did not render')
     await settleOverlays(page)
   }
   if (!(await page.locator('[data-slot="year-quarter"]').textContent()).includes('Q4')) throw new Error('quarter loop did not reach Q4')

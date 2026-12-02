@@ -269,4 +269,12 @@
   "achievement.cleanLine": "洁净产线",
   "achievement.rivalBreaker": "对手终结者",
   "achievement.eightYearRun": "八年战役"
+  ,"recap.eyebrow": "季度结算 / 董事会读数"
+  ,"recap.title": "产线已经给出答案。"
+  ,"recap.quarterLabel": "季度变化"
+  ,"recap.cash": "现金影响"
+  ,"recap.yield": "良率影响"
+  ,"recap.share": "市场份额影响"
+  ,"recap.event": "季度信号"
+  ,"recap.continue": "继续下一项决策"
 }
