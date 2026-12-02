@@ -70,6 +70,7 @@ export type CompanyState = {
 }
 
 export const CAMPAIGN_QUARTERS = 32
+export const EMERGENCY_CREDIT_LIMIT = -3000
 
 export const STAGES: Stage[] = [
   { id: 'silicon', nameKey: 'stage.silicon', node: '180 nm', targetShare: 20, targetResearch: 30, pressure: 3, accent: '#F2B84B', challengeKey: 'stage.silicon.challenge', startQuarter: 1 },
@@ -89,6 +90,13 @@ const DECISION_EVENT_KEYS: Record<DecisionId, string> = {
 }
 
 const clamp = (value: number, min = 0, max = 100): number => Math.min(max, Math.max(min, value))
+
+function applyBankruptcyRule(state: CompanyState): void {
+  if (state.cash > EMERGENCY_CREDIT_LIMIT) return
+  state.cash = EMERGENCY_CREDIT_LIMIT
+  state.phase = 'lost'
+  state.lastEvent = 'event.bankrupt'
+}
 
 export const DEFAULT_PRODUCT_DESIGN: ProductDesign = { architecture: 'balanced', memory: 'ddr', power: 'balanced', cooling: 'air', node: 'leading', packaging: 'organic' }
 
@@ -170,11 +178,7 @@ export function applyFabAction(current: CompanyState, action: FabActionId): Comp
   next.marketShare = Math.round(clamp(next.marketShare))
   next.reputation = Math.round(clamp(next.reputation))
   next.reasons = [`reason.fab.${action}`, ...next.reasons].slice(0, 4)
-  if (next.cash <= 0) {
-    next.cash = 0
-    next.phase = 'lost'
-    next.lastEvent = 'event.bankrupt'
-  }
+  applyBankruptcyRule(next)
   return next
 }
 
@@ -267,7 +271,7 @@ export function resolveChipChallenge(current: CompanyState): CompanyState {
   next.rivalLead = Math.round(clamp(next.rivalLead, 1, 30))
   next.lastEvent = next.lastChipResult
   next.logs = [next.lastEvent, ...next.logs].slice(0, 5)
-  if (next.cash <= 0) { next.cash = 0; next.phase = 'lost'; next.lastEvent = 'event.bankrupt' }
+  applyBankruptcyRule(next)
   if (next.phase === 'active' && next.campaignMode === 'campaign' && next.quarter >= CAMPAIGN_QUARTERS) {
     next.campaignScore = Math.max(0, Math.round(next.valuation / 1000 + next.marketShare * 10 + next.research * 3 + next.reputation * 2 - next.rivalLead * 5 + next.chipScore))
     next.phase = 'complete'
@@ -459,10 +463,8 @@ export function commitQuarter(current: CompanyState, decision: DecisionId): Quar
     stageAdvanced = true
   }
 
-  if (next.cash <= 0) {
-    next.cash = 0
-    next.phase = 'lost'
-    next.lastEvent = 'event.bankrupt'
+  if (next.cash <= EMERGENCY_CREDIT_LIMIT) {
+    applyBankruptcyRule(next)
     next.logs = ['event.bankrupt', ...next.logs].slice(0, 5)
   } else if (next.campaignMode === 'campaign' && next.quarter >= CAMPAIGN_QUARTERS && !next.pendingDesign) {
     next.campaignScore = Math.max(0, Math.round(next.valuation / 1000 + next.marketShare * 10 + next.research * 3 + next.reputation * 2 - next.rivalLead * 5))
@@ -493,7 +495,7 @@ export function resolveEvent(current: CompanyState, choice: EventChoiceId): Comp
   next.quality = Math.round(clamp(next.quality))
   next.capacity = Math.round(clamp(next.capacity))
   next.lastEvent = `event.resolved.${choice.slice(-1)}`
-  if (next.cash <= 0) { next.cash = 0; next.phase = 'lost'; next.lastEvent = 'event.bankrupt' }
+  applyBankruptcyRule(next)
   next.logs = [next.lastEvent, ...next.logs].slice(0, 5)
   return next
 }

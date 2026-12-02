@@ -1,15 +1,23 @@
 import { describe, expect, it } from 'vitest'
-import { CAMPAIGN_QUARTERS, applyFabAction, commitQuarter, createCompany, decisionPreview, resolveChipChallenge, resolveEvent } from '../src/game/ceo-rules'
+import { CAMPAIGN_QUARTERS, EMERGENCY_CREDIT_LIMIT, applyFabAction, commitQuarter, createCompany, decisionPreview, resolveChipChallenge, resolveEvent } from '../src/game/ceo-rules'
 
 describe('Silicon CEO campaign transitions', () => {
   it('can fail through bankruptcy before reaching Q32', () => {
-    const starting = { ...createCompany(), cash: 0 }
-    const result = commitQuarter(starting, 'precision')
+    const starting = { ...createCompany(), cash: EMERGENCY_CREDIT_LIMIT }
+    const result = applyFabAction(starting, 'calibrate')
 
-    expect(result.state.quarter).toBe(2)
-    expect(result.state.phase).toBe('lost')
-    expect(result.state.cash).toBe(0)
-    expect(result.eventKey).toBe('event.bankrupt')
+    expect(result.phase).toBe('lost')
+    expect(result.cash).toBe(EMERGENCY_CREDIT_LIMIT)
+    expect(result.lastEvent).toBe('event.bankrupt')
+  })
+
+  it('allows a company to use short-term debt without immediate bankruptcy', () => {
+    const starting = { ...createCompany(), cash: 0 }
+    const result = applyFabAction(starting, 'reroute')
+
+    expect(result.phase).toBe('active')
+    expect(result.cash).toBe(-120)
+    expect(result.cash).toBeGreaterThan(EMERGENCY_CREDIT_LIMIT)
   })
 
   it('completes exactly at Q32 and calculates a campaign score', () => {
