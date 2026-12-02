@@ -1,6 +1,6 @@
 import type { Quality } from '../engine/save'
 import type { Renderer } from '../engine/renderer'
-import { addChipComponent, applyFabAction, commitQuarter, createCompany, currentStage, removeLastChipComponent, resolveChipChallenge, resolveEvent, setProductDesign, type ChipComponentKind, type CompanyState, type DecisionId, type EventChoiceId, type FabActionId, type MasteryBranch, type ProductDesignPart } from './ceo-rules'
+import { addChipComponent, applyFabAction, availableDecisions, commitQuarter, createCompany, currentStage, removeLastChipComponent, resolveChipChallenge, resolveEvent, setProductDesign, type ChipComponentKind, type CompanyState, type DecisionId, type EventChoiceId, type FabActionId, type MasteryBranch, type ProductDesignPart } from './ceo-rules'
 import { CeoWorld } from './ceo-world'
 
 export type CeoGameHooks = {
@@ -65,7 +65,7 @@ export class CeoGame {
       const validEvent = !parsed?.pendingEvent || (typeof parsed.pendingEvent.key === 'string' && Array.isArray(parsed.pendingEvent.choices) && parsed.pendingEvent.choices.length > 0)
       const validChallenge = !parsed?.pendingDesign || (typeof parsed.pendingDesign.key === 'string' && typeof parsed.pendingDesign.briefKey === 'string' && [parsed.pendingDesign.quarter, parsed.pendingDesign.budget, parsed.pendingDesign.areaLimit, parsed.pendingDesign.powerLimit, parsed.pendingDesign.heatLimit, parsed.pendingDesign.ghzTarget].every(value => typeof value === 'number' && Number.isFinite(value)) && Array.isArray(parsed.pendingDesign.components))
       if (!parsed || parsed.phase !== 'active' || !validNumbers || !validDesign || !validEvent || !validChallenge || !Array.isArray(parsed.rivals) || !Array.isArray(parsed.logs) || !Array.isArray(parsed.history) || parsed.stageIndex < 0 || parsed.stageIndex >= 5 || parsed.quarter < 1) return
-      this.state = { ...structuredClone(parsed), chipScore: typeof parsed.chipScore === 'number' && Number.isFinite(parsed.chipScore) ? parsed.chipScore : 0, fabActionUsed: parsed.fabActionUsed === true }
+      this.state = { ...structuredClone(parsed), pendingDesign: undefined, chipScore: typeof parsed.chipScore === 'number' && Number.isFinite(parsed.chipScore) ? parsed.chipScore : 0, fabActionUsed: parsed.fabActionUsed === true }
       this.mode = 'playing'
       this.selectedDecision = 'precision'
       this.world.setStage(this.state.stageIndex, currentStage(this.state).accent)
@@ -101,7 +101,7 @@ export class CeoGame {
   }
 
   fabAction(action: FabActionId): void {
-    if (this.mode !== 'playing' || this.state.pendingDesign) return
+    if (this.mode !== 'playing') return
     const next = applyFabAction(this.state, action)
     if (next === this.state) return
     this.state = next
@@ -114,6 +114,7 @@ export class CeoGame {
     if (this.mode !== 'playing') return
     const result = commitQuarter(this.state, this.selectedDecision)
     this.state = result.state
+    this.selectedDecision = availableDecisions(this.state)[0] ?? 'precision'
     this.world.setStage(this.state.stageIndex, currentStage(this.state).accent)
     if (this.state.pendingDesign) {
       this.world.setDesignBay(true)

@@ -72,9 +72,9 @@
 - Make board events inspectable before selection by showing each existing choice’s quantified cash, supply, research, reputation, share, quality, and capacity consequences.
 - Make the 3D Design Bay’s real tradeoffs legible by listing placed modules and showing remaining power, thermal, budget, and die-area headroom with over-limit states.
 - Honor the persisted Reduce Motion setting in the Three.js world by suppressing ambient prop, camera, and design-bay motion without disabling direct chip rotation.
-- Maintain English/Simplified Chinese key parity and validate the refined build with typecheck, 82 tests, localization parity, and the production build.
+- Maintain English/Simplified Chinese key parity and validate the refined build with typecheck, 87 tests, localization parity, and the production build.
 
-The implementation is validated by typecheck, production build, the complete existing 84-test suite, and a dedicated full-run simulation. A managed-browser visual playtest remains unavailable in this sandbox, so visual polish and touch feel are code-reviewed rather than manually exercised.
+The implementation is validated by typecheck, production build, the complete existing 87-test suite, and a dedicated full-run simulation. Browser smoke coverage now exercises desktop and mobile interaction paths, including Live Fab station controls and popup dismissal.
 
 ## Interaction expansion outcomes
 - Add partnership, automation, and premium-platform lanes with distinct previews and quarterly economics, bringing the command layer to six strategic alternatives.
@@ -85,3 +85,12 @@ The implementation is validated by typecheck, production build, the complete exi
 - Validate the interaction expansion with typecheck, 84 tests, localization parity, production build, desktop/mobile smoke, and `git diff --check`.
 - Add a −$3,000 emergency credit buffer so short-term negative cash is recoverable while genuine insolvency remains a possible loss condition.
 - Validate both recoverable debt and bankruptcy beyond the credit limit across the authoritative rules paths; current suite: 85 tests.
+
+## Chained-choice and progression outcomes
+- Replace the six simultaneously visible lanes with exactly four deterministic options per quarter.
+- Derive each succeeding option set from the preceding strategic choice and persist the previous choice in saves.
+- Apply concrete chip hardware presets through strategy selection, with inline node/power/cooling/memory/packaging tradeoffs and pros/cons.
+- Remove the active chip-design lab screen and migrate old saved pending designs safely into the new flow.
+- Make the Live Fab directly usable through station buttons and raycast inspection; dismiss the console after action or page changes.
+- Add six visible milestone achievements with animated unlock feedback.
+- Simplify the SC logo into a circuit-style tech mark and validate the desktop/mobile smoke flow; current suite: 87 tests.

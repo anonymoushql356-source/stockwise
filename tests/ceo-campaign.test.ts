@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CAMPAIGN_QUARTERS, EMERGENCY_CREDIT_LIMIT, applyFabAction, commitQuarter, createCompany, decisionPreview, resolveChipChallenge, resolveEvent } from '../src/game/ceo-rules'
+import { CAMPAIGN_QUARTERS, EMERGENCY_CREDIT_LIMIT, achievements, applyFabAction, availableDecisions, commitQuarter, createCompany, decisionPreview, resolveChipChallenge, resolveEvent } from '../src/game/ceo-rules'
 
 describe('Silicon CEO campaign transitions', () => {
   it('can fail through bankruptcy before reaching Q32', () => {
@@ -87,6 +87,26 @@ describe('Silicon CEO campaign transitions', () => {
     const nextQuarter = commitQuarter(rerouted, 'resilience').state
     expect(nextQuarter.fabActionUsed).toBe(false)
     expect(applyFabAction(nextQuarter, 'calibrate').quality).toBeGreaterThan(nextQuarter.quality)
+  })
+
+  it('offers four choices that change from the preceding choice', () => {
+    const opening = createCompany()
+    const firstChoices = availableDecisions(opening)
+    expect(firstChoices).toHaveLength(4)
+    expect(new Set(firstChoices).size).toBe(4)
+
+    const next = commitQuarter(opening, firstChoices[0]).state
+    const nextChoices = availableDecisions(next)
+    expect(nextChoices).toHaveLength(4)
+    expect(new Set(nextChoices).size).toBe(4)
+    expect(next.lastDecision).toBe(firstChoices[0])
+    expect(next.pendingDesign).toBeUndefined()
+  })
+
+  it('surfaces meaningful milestones as achievements', () => {
+    const state = { ...createCompany(), quarter: 2, marketShare: 31, research: 61 }
+    const unlocked = achievements(state).filter(item => item.unlocked).map(item => item.id)
+    expect(unlocked).toEqual(expect.arrayContaining(['first-quarter', 'market-maker', 'research-frontier']))
   })
 })
 

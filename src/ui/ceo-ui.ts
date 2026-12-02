@@ -1,7 +1,7 @@
 import type { I18n } from '../engine/i18n'
 import type { Input } from '../engine/input'
 import type { SaveData, SaveStore } from '../engine/save'
-import { chipMetrics, currentStage, decisionPreview, formatMoney, STAGES, type ChipComponentKind, type CompanyState, type DecisionId, type EventChoiceId, type FabActionId, type MasteryBranch, type ProductDesignPart } from '../game/ceo-rules'
+import { achievements, availableDecisions, chipMetrics, currentStage, decisionPreview, formatMoney, STAGES, type ChipComponentKind, type CompanyState, type DecisionId, type EventChoiceId, type FabActionId, type MasteryBranch, type ProductDesignPart } from '../game/ceo-rules'
 import type { CeoMode } from '../game/ceo-game'
 
 function formatSigned(value: number): string {
@@ -132,11 +132,21 @@ export class CeoUi {
 
   showFabConsole(key: string): void {
     if (this.screen !== 'hud') return
+    this.tutorialStep = 3
+    this.actions.settings({ tutorialDone: true })
+    this.root.querySelector<HTMLElement>('.onboarding')?.classList.remove('is-visible')
     this.fabConsoleKey = key
+    if (window.matchMedia('(max-width: 800px)').matches) this.setHudPage(1)
     const console = this.root.querySelector<HTMLElement>('.fab-console')
     if (!console) return
     console.classList.add('is-visible')
     console.setAttribute('aria-hidden', 'false')
+  }
+
+  hideFabConsole(): void {
+    const console = this.root.querySelector<HTMLElement>('.fab-console')
+    console?.classList.remove('is-visible')
+    console?.setAttribute('aria-hidden', 'true')
   }
 
   frame(dt: number): void {
@@ -208,19 +218,8 @@ export class CeoUi {
     const design = this.root.querySelector<HTMLElement>('.mastery-design')
     design?.classList.add('is-visible')
     for (const select of this.root.querySelectorAll<HTMLSelectElement>('[data-product-part]')) select.value = state.productDesign[select.dataset.productPart as ProductDesignPart]
-    for (const decision of DECISIONS) {
-      const card = this.root.querySelector<HTMLElement>(`[data-decision="${decision.id}"]`)
-      card?.classList.toggle('is-selected', decision.id === selected)
-      card?.setAttribute('aria-pressed', String(decision.id === selected))
-      const preview = decisionPreview(state, decision.id)
-      const previewElement = card?.querySelector<HTMLElement>('.decision-preview')
-      if (previewElement) previewElement.innerHTML = [
-        `<span>${this.i18n.t('hud.previewCash')} ${formatMoneyDelta(preview.cash)}</span>`,
-        `<span>${this.i18n.t('hud.previewShare')} ${formatSigned(preview.share)}%</span>`,
-        `<span>${this.i18n.t('hud.previewResearch')} ${formatSigned(preview.research)}%</span>`,
-        `<span class="risk-${preview.risk}">${this.i18n.t(`hud.risk.${preview.risk}`)}</span>`,
-      ].join('')
-    }
+    this.renderDecisionCards(state, selected)
+    this.renderAchievements(state, previous)
     for (const [choice, key] of Object.entries(EVENT_DELTAS) as Array<[EventChoiceId, string]>) this.setText(`[data-slot="event-delta-${choice}"]`, this.i18n.t(key))
     const commit = this.root.querySelector<HTMLButtonElement>('[data-action="commit"]')!
     commit.disabled = state.phase !== 'active'
@@ -237,8 +236,29 @@ export class CeoUi {
       this.setText('[data-slot="loss-reason"]', this.i18n.t(state.lastEvent))
       this.show('gameover')
     }
-    if (state.pendingDesign && this.screen !== 'design') this.show('design')
-    else if (state.pendingEvent && this.screen !== 'event') this.show('event')
+    if (state.pendingEvent && this.screen !== 'event') this.show('event')
+  }
+
+  private renderDecisionCards(state: CompanyState, selected: DecisionId): void {
+    const rail = this.root.querySelector<HTMLElement>('.decision-cards')
+    if (!rail) return
+    const options = availableDecisions(state)
+    const active = options.includes(selected) ? selected : options[0]
+    this.renderedDecision = active
+    rail.innerHTML = options.map((id, index) => {
+      const decision = DECISIONS.find(item => item.id === id)!
+      const preview = decisionPreview(state, id)
+      const pro = preview.cash >= 0 ? `${this.i18n.t('hud.previewCash')} ${formatMoneyDelta(preview.cash)}` : `${this.i18n.t('hud.previewShare')} ${formatSigned(preview.share)}%`
+      const con = preview.risk === 'cash' ? this.i18n.t('hud.risk.cash') : preview.risk === 'quality' ? this.i18n.t('hud.risk.quality') : this.i18n.t('hud.risk.supply')
+      return `<button data-nav class="decision-card ${id === active ? 'is-selected' : ''}" data-decision="${id}" aria-pressed="${id === active}" style="--decision-accent:${decision.color}"><span class="decision-index">0${index + 1}</span><strong>${this.i18n.t(decision.titleKey)}</strong><small>${this.i18n.t(decision.copyKey)}</small><div class="decision-design">${this.i18n.t(`decision.${id}.design`)}</div><div class="decision-preview"><span>${this.i18n.t('hud.previewCash')} ${formatMoneyDelta(preview.cash)}</span><span>${this.i18n.t('hud.previewShare')} ${formatSigned(preview.share)}%</span><span>${this.i18n.t('hud.previewResearch')} ${formatSigned(preview.research)}%</span></div><div class="decision-tradeoff"><b>${this.i18n.t('hud.pro')} ${pro}</b><em>${this.i18n.t('hud.con')} ${con}</em></div><i></i></button>`
+    }).join('')
+  }
+
+  private renderAchievements(state: CompanyState, previous?: CompanyState): void {
+    const node = this.root.querySelector<HTMLElement>('[data-slot="achievements"]')
+    if (!node) return
+    const before = new Set((previous ? achievements(previous) : []).filter(item => item.unlocked).map(item => item.id))
+    node.innerHTML = achievements(state).map(item => `<span class="achievement ${item.unlocked ? 'is-unlocked' : ''} ${item.unlocked && !before.has(item.id) ? 'is-new' : ''}" title="${this.i18n.t(item.key)}"><b>${item.value}</b><small>${this.i18n.t(item.key)}</small></span>`).join('')
   }
 
   private renderStageRail(state: CompanyState): void {
@@ -288,14 +308,21 @@ export class CeoUi {
   }
 
   private onClick(event: MouseEvent): void {
-    const target = (event.target as HTMLElement).closest<HTMLElement>('[data-action], [data-decision], [data-value], [data-setting], [data-page], [data-chip-kind], [data-fab-action]')
+    const target = (event.target as HTMLElement).closest<HTMLElement>('[data-action], [data-decision], [data-value], [data-setting], [data-page], [data-chip-kind], [data-fab-action], [data-fab-station]')
     if (!target) return
+    if (target.dataset.fabStation) {
+      this.showFabConsole(target.dataset.fabStation)
+      return
+    }
     if (target.dataset.page) {
       this.setHudPage(Number(target.dataset.page))
       return
     }
     const decision = target.dataset.decision as DecisionId | undefined
     if (decision) {
+      this.tutorialStep = 3
+      this.actions.settings({ tutorialDone: true })
+      this.root.querySelector<HTMLElement>('.onboarding')?.classList.remove('is-visible')
       this.actions.selectDecision(decision)
       return
     }
@@ -312,10 +339,11 @@ export class CeoUi {
     const fabAction = target.dataset.fabAction as FabActionId | undefined
     if (fabAction) {
       this.actions.fabAction(fabAction)
+      this.hideFabConsole()
       return
     }
     if (target.dataset.action === 'fab-dismiss') {
-      this.root.querySelector<HTMLElement>('.fab-console')?.classList.remove('is-visible')
+      this.hideFabConsole()
       return
     }
     if (target.dataset.action === 'chip-collapse') {
@@ -365,10 +393,11 @@ export class CeoUi {
 
   private setHudPage(page: number): void {
     this.hudPage = Math.max(0, Math.min(2, page))
+    if (this.hudPage !== 1) this.hideFabConsole()
     const pages = this.root.querySelector<HTMLElement>('.command-pages')
     if (pages) {
       pages.dataset.page = String(this.hudPage)
-      pages.style.transform = `translateX(-${this.hudPage * 33.333333}%)`
+      pages.style.transform = window.matchMedia('(max-width: 800px)').matches ? `translateX(-${this.hudPage * 33.333333}%)` : ''
     }
     for (const button of this.root.querySelectorAll<HTMLButtonElement>('[data-page]')) button.setAttribute('aria-pressed', String(Number(button.dataset.page) === this.hudPage))
   }
@@ -416,9 +445,8 @@ export class CeoUi {
     return /* html */ `
 <section class="screen screen-boot is-active" data-screen="boot"><div class="boot-mark">SC</div><div class="boot-logo" data-i18n="game.title"></div><div class="boot-bar"><i></i></div><div class="boot-label" data-i18n="boot.loading"></div></section>
 <section class="screen screen-title" data-screen="title"><div class="title-grid"></div><div class="title-block"><div class="brand-lockup"><span class="brand-mark">SC</span><div><h1 data-i18n="game.title"></h1><small data-i18n="game.kicker"></small></div></div><p class="tagline" data-i18n="game.tagline"></p><p class="title-stage"></p><nav class="menu"><button data-nav class="btn btn-primary" data-action="play" data-i18n="menu.start"></button><button data-nav class="btn" data-action="resume-run" data-i18n="menu.resumeRun"></button><button data-nav class="btn" data-action="settings" data-i18n="menu.settings"></button></nav></div><div class="title-note" data-i18n="title.note"></div><footer class="bottom-bar"><span data-i18n="title.footer"></span><span>v0.1 / COMMAND BUILD</span></footer></section>
-<section class="screen screen-hud" data-screen="hud"><div class="onboarding"><span class="eyebrow" data-slot="tutorial-step"></span><h3 data-slot="tutorial-title"></h3><p data-slot="tutorial-copy"></p><button data-nav class="btn btn-primary" data-action="tutorial-next" data-slot="tutorial-next"></button></div><div class="telemetry"><div class="telemetry-brand"><span class="brand-mark small">SC</span><div><b data-i18n="game.title"></b><small data-i18n="hud.command"></small></div></div><div class="telemetry-item"><span data-i18n="hud.quarter"></span><b data-slot="year-quarter"></b></div><div class="telemetry-item"><span data-i18n="hud.stage"></span><b data-slot="stage"></b></div><div class="telemetry-item"><span data-i18n="hud.node"></span><b data-slot="node"></b></div><button class="icon-btn" data-action="roadmap" data-i18n="hud.roadmap"></button><button class="icon-btn" data-action="pause" data-i18n="menu.pause"></button></div><main class="command-layout"><nav class="page-tabs" aria-label="HUD pages"><button data-nav data-page="0" aria-pressed="true" data-i18n="hud.choose"></button><button data-nav data-page="1" aria-pressed="false" data-i18n="hud.liveFabrication"></button><button data-nav data-page="2" aria-pressed="false" data-i18n="hud.operatingProfile"></button></nav><div class="command-pages" data-page="0"><div class="hud-page" data-hud-page="0"><aside class="decision-rail"><div class="eyebrow" data-i18n="hud.nextDecision"></div><h2 data-i18n="hud.choose"></h2><p class="rail-copy" data-i18n="hud.chooseCopy"></p><div class="decision-cards">${DECISIONS.map(decision => `<button data-nav class="decision-card" data-decision="${decision.id}" aria-pressed="false" style="--decision-accent:${decision.color}"><span class="decision-index">0${DECISIONS.indexOf(decision) + 1}</span><strong data-i18n="${decision.titleKey}"></strong><small data-i18n="${decision.copyKey}"></small><div class="decision-preview" aria-label="Tradeoff preview"></div><i></i></button>`).join('')}</div><button data-nav class="btn btn-commit" data-action="commit"></button><div class="selection-help" data-i18n="hud.selectionHelp"></div><div class="mastery-design"><div class="eyebrow" data-i18n="mastery.design"></div><div class="design-fields"><label><span data-i18n="design.architecture"></span><select data-product-part="architecture"><option value="balanced">Balanced</option><option value="wide">Wide core</option><option value="chiplet">Chiplet</option></select></label><label><span data-i18n="design.memory"></span><select data-product-part="memory"><option value="ddr">DDR</option><option value="hbm">HBM</option><option value="unified">Unified</option></select></label><label><span data-i18n="design.power"></span><select data-product-part="power"><option value="efficient">Efficient</option><option value="balanced">Balanced</option><option value="extreme">Extreme</option></select></label><label><span data-i18n="design.cooling"></span><select data-product-part="cooling"><option value="air">Air</option><option value="liquid">Liquid</option><option value="advanced">Advanced</option></select></label><label><span data-i18n="design.node"></span><select data-product-part="node"><option value="mature">Mature</option><option value="leading">Leading</option><option value="bleeding">Bleeding edge</option></select></label><label><span data-i18n="design.packaging"></span><select data-product-part="packaging"><option value="organic">Organic</option><option value="2.5d">2.5D</option><option value="3d">3D stack</option></select></label></div><small data-i18n="mastery.tradeoffs"></small></div></aside></div><div class="hud-page" data-hud-page="1"><section class="factory-view"><div class="view-label"><span class="signal-dot"></span><span data-i18n="hud.liveFabrication"></span><b data-slot="node"></b></div><div class="factory-crosshair"></div><div class="notice"></div><div class="fab-console" aria-hidden="true"><div><span class="eyebrow" data-i18n="fab.console"></span><b data-slot="fab-target"></b><small data-slot="fab-status"></small></div><button data-action="fab-dismiss" aria-label="Close">×</button><nav><button data-fab-action="calibrate" data-i18n="fab.calibrate"></button><button data-fab-action="reroute" data-i18n="fab.reroute"></button><button data-fab-action="expedite" data-i18n="fab.expedite"></button></nav></div><div class="factory-caption"><span data-i18n="hud.floor"></span><b data-i18n="hud.floorName"></b><small data-i18n="hud.floorStatus"></small></div></section></div><div class="hud-page" data-hud-page="2"><aside class="market-rail"><div class="panel rival-panel"><div class="panel-head"><div><span class="eyebrow" data-i18n="hud.competition"></span><b data-i18n="hud.marketShareBoard"></b></div></div><ul class="rival-list"></ul></div><div class="metric-grid"><div class="metric-card cash-card"><span data-i18n="metric.cash"></span><strong data-slot="cash"></strong><small data-i18n="metric.cashSub"></small></div><div class="metric-card"><span data-i18n="metric.valuation"></span><strong data-slot="valuation"></strong><small data-i18n="metric.valuationSub"></small></div><div class="metric-card"><span data-i18n="metric.share"></span><strong data-slot="share"></strong><small data-i18n="metric.shareSub"></small></div><div class="metric-card rival-card"><span data-i18n="metric.rival"></span><strong data-slot="rival"></strong><small data-i18n="metric.rivalSub"></small></div></div><div class="panel chart-panel"><div class="panel-head"><div><span class="eyebrow" data-i18n="hud.marketPulse"></span><b data-i18n="hud.shareHistory"></b></div><span data-slot="momentum"></span></div><div class="share-chart"></div><div class="chart-foot"><span data-i18n="chart.past"></span><span data-i18n="chart.now"></span></div></div><div class="panel operation-panel"><div class="panel-head"><div><span class="eyebrow" data-i18n="hud.operatingProfile"></span><b data-i18n="hud.lineHealth"></b></div><span class="target-label"><span data-i18n="hud.nextTarget"></span> <b data-slot="target"></b></span></div><div class="health-list"><div><span data-i18n="metric.research"></span><i><b data-slot="research"></b></i></div><div><span data-i18n="metric.capacity"></span><i><b data-slot="capacity"></b></i></div><div><span data-i18n="metric.quality"></span><i><b data-slot="quality"></b></i></div><div><span data-i18n="metric.supply"></span><i><b data-slot="supply"></b></i></div><div><span data-i18n="metric.reputation"></span><i><b data-slot="reputation"></b></i></div></div></div></aside></div></div></main><section class="bottom-command"><div class="focus-strip"><span class="eyebrow" data-i18n="hud.focus"></span><b data-slot="focus"></b><small><span data-i18n="hud.rivalMove"></span> <em data-slot="rival-move"></em></small><ul class="reason-list"></ul><div class="delta-list" aria-live="polite"></div><div class="target-progress"><div><span data-i18n="metric.share"></span><b data-slot="target-share"></b><i data-slot="target-share-bar"></i></div><div><span data-i18n="metric.research"></span><b data-slot="target-research"></b><i data-slot="target-research-bar"></i></div></div><div class="stage-progress"><span class="eyebrow" data-i18n="hud.stageProgress"></span><div class="stage-rail"></div></div></div><div class="run-state"></div></section></section>
+<section class="screen screen-hud" data-screen="hud"><div class="onboarding"><span class="eyebrow" data-slot="tutorial-step"></span><h3 data-slot="tutorial-title"></h3><p data-slot="tutorial-copy"></p><button data-nav class="btn btn-primary" data-action="tutorial-next" data-slot="tutorial-next"></button></div><div class="telemetry"><div class="telemetry-brand"><span class="brand-mark small">SC</span><div><b data-i18n="game.title"></b><small data-i18n="hud.command"></small></div></div><div class="telemetry-item"><span data-i18n="hud.quarter"></span><b data-slot="year-quarter"></b></div><div class="telemetry-item"><span data-i18n="hud.stage"></span><b data-slot="stage"></b></div><div class="telemetry-item"><span data-i18n="hud.node"></span><b data-slot="node"></b></div><button class="icon-btn" data-action="roadmap" data-i18n="hud.roadmap"></button><button class="icon-btn" data-action="pause" data-i18n="menu.pause"></button></div><main class="command-layout"><nav class="page-tabs" aria-label="HUD pages"><button data-nav data-page="0" aria-pressed="true" data-i18n="hud.choose"></button><button data-nav data-page="1" aria-pressed="false" data-i18n="hud.liveFabrication"></button><button data-nav data-page="2" aria-pressed="false" data-i18n="hud.operatingProfile"></button></nav><div class="command-pages" data-page="0"><div class="hud-page" data-hud-page="0"><aside class="decision-rail"><div class="eyebrow" data-i18n="hud.nextDecision"></div><h2 data-i18n="hud.choose"></h2><p class="rail-copy" data-i18n="hud.chooseCopy"></p><div class="decision-cards" aria-label="Quarterly strategy options"></div><button data-nav class="btn btn-commit" data-action="commit"></button><div class="selection-help" data-i18n="hud.selectionHelp"></div></aside></div><div class="hud-page" data-hud-page="1"><section class="factory-view"><div class="view-label"><span class="signal-dot"></span><span data-i18n="hud.liveFabrication"></span><b data-slot="node"></b></div><div class="factory-crosshair"></div><div class="notice"></div><nav class="fab-stations" aria-label="Fab stations"><button data-fab-station="fab.machine">CELL 01</button><button data-fab-station="fab.wafer">WAFER GATE</button><button data-fab-station="fab.conveyor">LINE CONTROL</button></nav><div class="fab-console" aria-hidden="true"><div><span class="eyebrow" data-i18n="fab.console"></span><b data-slot="fab-target"></b><small data-slot="fab-status"></small></div><button data-action="fab-dismiss" aria-label="Close">×</button><nav><button data-fab-action="calibrate" data-i18n="fab.calibrate"></button><button data-fab-action="reroute" data-i18n="fab.reroute"></button><button data-fab-action="expedite" data-i18n="fab.expedite"></button></nav></div><div class="factory-caption"><span data-i18n="hud.floor"></span><b data-i18n="hud.floorName"></b><small data-i18n="hud.floorStatus"></small></div></section></div><div class="hud-page" data-hud-page="2"><aside class="market-rail"><div class="panel rival-panel"><div class="panel-head"><div><span class="eyebrow" data-i18n="hud.competition"></span><b data-i18n="hud.marketShareBoard"></b></div></div><ul class="rival-list"></ul></div><div class="metric-grid"><div class="metric-card cash-card"><span data-i18n="metric.cash"></span><strong data-slot="cash"></strong><small data-i18n="metric.cashSub"></small></div><div class="metric-card"><span data-i18n="metric.valuation"></span><strong data-slot="valuation"></strong><small data-i18n="metric.valuationSub"></small></div><div class="metric-card"><span data-i18n="metric.share"></span><strong data-slot="share"></strong><small data-i18n="metric.shareSub"></small></div><div class="metric-card rival-card"><span data-i18n="metric.rival"></span><strong data-slot="rival"></strong><small data-i18n="metric.rivalSub"></small></div></div><div class="panel chart-panel"><div class="panel-head"><div><span class="eyebrow" data-i18n="hud.marketPulse"></span><b data-i18n="hud.shareHistory"></b></div><span data-slot="momentum"></span></div><div class="share-chart"></div><div class="chart-foot"><span data-i18n="chart.past"></span><span data-i18n="chart.now"></span></div></div><div class="panel operation-panel"><div class="panel-head"><div><span class="eyebrow" data-i18n="hud.operatingProfile"></span><b data-i18n="hud.lineHealth"></b></div><span class="target-label"><span data-i18n="hud.nextTarget"></span> <b data-slot="target"></b></span></div><div class="health-list"><div><span data-i18n="metric.research"></span><i><b data-slot="research"></b></i></div><div><span data-i18n="metric.capacity"></span><i><b data-slot="capacity"></b></i></div><div><span data-i18n="metric.quality"></span><i><b data-slot="quality"></b></i></div><div><span data-i18n="metric.supply"></span><i><b data-slot="supply"></b></i></div><div><span data-i18n="metric.reputation"></span><i><b data-slot="reputation"></b></i></div></div></div></aside></div></div></main><section class="bottom-command"><div class="focus-strip"><span class="eyebrow" data-i18n="hud.focus"></span><b data-slot="focus"></b><small><span data-i18n="hud.rivalMove"></span> <em data-slot="rival-move"></em></small><ul class="reason-list"></ul><div class="delta-list" aria-live="polite"></div><div class="target-progress"><div><span data-i18n="metric.share"></span><b data-slot="target-share"></b><i data-slot="target-share-bar"></i></div><div><span data-i18n="metric.research"></span><b data-slot="target-research"></b><i data-slot="target-research-bar"></i></div></div><div class="achievement-strip" data-slot="achievements" aria-label="Achievements"></div><div class="stage-progress"><span class="eyebrow" data-i18n="hud.stageProgress"></span><div class="stage-rail"></div></div></div><div class="run-state"></div></section></section>
 <section class="screen screen-roadmap screen-modal" data-screen="roadmap"><div class="modal modal-wide roadmap-modal"><span class="eyebrow" data-i18n="roadmap.eyebrow"></span><h2 data-i18n="roadmap.title"></h2><p data-i18n="roadmap.copy"></p><div class="roadmap-timeline"></div><button data-nav class="btn" data-action="back-hud" data-i18n="menu.back"></button></div></section>
-<section class="screen screen-design" data-screen="design"><div class="design-layout"><div class="design-bay-copy"><button class="chip-collapse" data-action="chip-collapse" data-i18n="chip.collapse"></button><span class="eyebrow" data-i18n="chip.eyebrow"></span><h2 data-i18n="chip.title"></h2><p data-slot="chip-brief"></p><div class="chip-result"></div><div class="chip-warnings"></div><div class="chip-build-readout"><div><span class="eyebrow" data-i18n="chip.placed"></span><b data-slot="chip-components"></b></div><div class="chip-headroom"><span data-i18n="chip.headroom"></span><i><b data-slot="chip-headroom-power"></b><b data-slot="chip-headroom-heat"></b><b data-slot="chip-headroom-cost"></b><b data-slot="chip-headroom-area"></b></i></div></div><div class="chip-stats"><div><span>PERF</span><b data-slot="chip-performance">0</b></div><div><span>GHz</span><b data-slot="chip-ghz">0</b></div><div><span>WATTS</span><b data-slot="chip-power">0</b></div><div><span>HEAT</span><b data-slot="chip-heat">0</b></div><div><span>COST</span><b data-slot="chip-cost">0</b></div><div><span>AREA</span><b data-slot="chip-area">0</b></div><div><span>YIELD</span><b data-slot="chip-yield">0</b></div></div><div class="chip-component-grid"><button data-nav data-chip-kind="cpu">CPU CORE</button><button data-nav data-chip-kind="gpu">GPU CORE</button><button data-nav data-chip-kind="ai">AI CORE</button><button data-nav data-chip-kind="cache">CACHE</button><button data-nav data-chip-kind="memory">MEMORY</button><button data-nav data-chip-kind="io">I/O</button><button data-nav data-chip-kind="power">POWER</button><button data-nav data-chip-kind="cooling">COOLING</button><button data-nav data-chip-kind="overclock">OVERCLOCK</button></div><nav class="menu"><button data-nav class="btn" data-action="chip-remove" data-i18n="chip.undo"></button><button data-nav class="btn btn-primary" data-action="chip-submit" data-i18n="chip.submit"></button></nav></div></div></section>
 <section class="screen screen-event" data-screen="event"><div class="modal event-modal"><span class="eyebrow" data-i18n="event.eyebrow"></span><h2 data-slot="event-title"></h2><p data-i18n="event.copy"></p><nav class="menu"><button data-nav class="btn" data-action="event-choice" data-choice="choice-a"><span data-i18n="event.choiceA"></span><small data-slot="event-delta-choice-a"></small></button><button data-nav class="btn" data-action="event-choice" data-choice="choice-b"><span data-i18n="event.choiceB"></span><small data-slot="event-delta-choice-b"></small></button><button data-nav class="btn" data-action="event-choice" data-choice="choice-c"><span data-i18n="event.choiceC"></span><small data-slot="event-delta-choice-c"></small></button></nav></div></section>
 <section class="screen screen-completion screen-modal" data-screen="completion"><div class="modal modal-wide completion-modal"><span class="eyebrow" data-i18n="results.eyebrow"></span><h2 data-i18n="results.complete"></h2><p data-i18n="results.completeCopy"></p><div class="campaign-score"><span data-i18n="results.score"></span><strong data-slot="campaign-score">0</strong></div><nav class="menu"><button data-nav class="btn btn-primary" data-action="freeplay" data-i18n="results.freeplay"></button><button data-nav class="btn" data-action="mastery" data-branch="gpu" data-i18n="mastery.gpu"></button><button data-nav class="btn" data-action="mastery" data-branch="cpu" data-i18n="mastery.cpu"></button><button data-nav class="btn" data-action="mastery" data-branch="motherboard" data-i18n="mastery.motherboard"></button><button data-nav class="btn" data-action="mastery" data-branch="ai" data-i18n="mastery.ai"></button></nav></div></section>
 <section class="screen screen-gameover screen-modal" data-screen="gameover"><div class="modal"><span class="eyebrow" data-i18n="results.eyebrow"></span><h2 data-i18n="results.lost"></h2><p data-i18n="results.lossCopy"></p><div class="loss-reason"><span data-i18n="results.killedBy"></span><strong data-slot="loss-reason"></strong></div><nav class="menu"><button data-nav class="btn btn-primary" data-action="retry" data-i18n="results.retry"></button><button data-nav class="btn" data-action="quit" data-i18n="menu.quit"></button></nav></div></section>

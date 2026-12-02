@@ -10,7 +10,7 @@
   "menu.quit": "Exit to title",
   "roadmap.eyebrow": "CAMPAIGN TIMELINE",
   "roadmap.title": "Eight years. One roadmap.",
-  "roadmap.copy": "Each quarter advances the company. Every fourth quarter is a client chip challenge.",
+  "roadmap.copy": "Each quarter advances the company. Every choice reshapes the next board offer.",
   "roadmap.challenge": "CHIP BRIEF",
   "chip.eyebrow": "CLIENT CHIP CHALLENGE",
   "chip.title": "Design the die",
@@ -73,6 +73,8 @@
   "hud.previewCash": "CASH",
   "hud.previewShare": "SHARE",
   "hud.previewResearch": "R&D",
+  "hud.pro": "PRO",
+  "hud.con": "CON",
   "hud.risk.cash": "LIQUIDITY RISK",
   "hud.risk.quality": "QUALITY RISK",
   "hud.risk.supply": "SUPPLY RISK",
@@ -238,6 +240,12 @@
   "decision.automation.copy": "Spend now to raise capacity and make the line more consistent.",
   "decision.premium": "Premium platform",
   "decision.premium.copy": "Build the high-value stack. More upside, less room for quality mistakes.",
+  "decision.precision.design": "Leading node · advanced cooling · efficient power",
+  "decision.volume.design": "Mature node · organic package · DDR memory",
+  "decision.resilience.design": "Mature node · liquid cooling · efficient power",
+  "decision.partnership.design": "Chiplet architecture · 2.5D package · unified memory",
+  "decision.automation.design": "Balanced architecture · efficient power · organic package",
+  "decision.premium.design": "Chiplet architecture · HBM · 3D package",
   "event.partnership": "Partners are opening a faster route to market.",
   "event.automation": "The automation team can lift the line before rivals react.",
   "event.premium": "Customers will pay for a flagship platform if it ships clean.",
@@ -255,4 +263,10 @@
   "fab.reroute": "Reroute a lot",
   "fab.expedite": "Expedite packaging",
   "chip.collapse": "Minimize tray"
+  ,"achievement.firstQuarter": "First quarter cleared"
+  ,"achievement.marketMaker": "Market maker"
+  ,"achievement.researchFrontier": "Research frontier"
+  ,"achievement.cleanLine": "Clean line"
+  ,"achievement.rivalBreaker": "Rival breaker"
+  ,"achievement.eightYearRun": "Eight-year run"
 }

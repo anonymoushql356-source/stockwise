@@ -1,5 +1,5 @@
 // End-to-end smoke test for Silicon CEO. Builds must already exist in dist/ (pnpm build).
-// The flow exercises the real CEO UI and quarter/chip transitions in English and Chinese.
+// The flow exercises the real CEO UI, chained quarterly choices, and Live Fab controls.
 import { existsSync, mkdirSync } from 'node:fs'
 import { spawn } from 'node:child_process'
 import { chromium } from 'playwright'
@@ -41,12 +41,6 @@ async function active(page, screen) {
 
 async function settleOverlays(page) {
   if (await active(page, 'event')) await page.click('[data-screen="event"] [data-action="event-choice"][data-choice="choice-a"]')
-  if (await active(page, 'design')) {
-    if (!(await page.locator('[data-slot="chip-components"]').textContent()).includes('No blocks')) throw new Error('chip placement readout did not initialize')
-    for (const kind of ['cpu', 'cache', 'overclock', 'power']) await page.click(`[data-screen="design"] [data-chip-kind="${kind}"]`)
-    if (!(await page.locator('[data-slot="chip-components"]').textContent()).includes('CPU')) throw new Error('chip placement readout did not update')
-    await page.click('[data-screen="design"] [data-action="chip-submit"]')
-  }
   if (!(await active(page, 'hud'))) await page.waitForSelector('[data-screen="hud"].is-active')
 }
 
@@ -76,12 +70,14 @@ try {
   await page.click('[data-action="play"]')
   await page.waitForSelector('[data-screen="hud"].is-active')
   if (!(await page.locator('.stage-rail .stage-node').count() === 5)) throw new Error('five-stage rail did not render')
-  if (!(await page.locator('.decision-card').count() === 6)) throw new Error('six strategic lanes did not render')
+  if (!(await page.locator('.decision-card').count() === 4)) throw new Error('four chained strategic choices did not render')
   if (!(await page.locator('.factory-view').count())) throw new Error('fabrication page did not render')
-  await page.evaluate(() => window.__game?.ui?.showFabConsole?.('fab.machine'))
+  await page.click('[data-fab-station="fab.machine"]')
   await page.waitForSelector('.fab-console.is-visible')
   await page.click('[data-fab-action="calibrate"]')
   if (!(await page.locator('[data-slot="fab-status"]').textContent()).includes('SPENT')) throw new Error('fab intervention did not update state')
+  if (await page.locator('.fab-console.is-visible').count()) throw new Error('fab console did not dismiss after intervention')
+  if (!(await page.locator('.achievement-strip').count())) throw new Error('achievement strip did not render')
   await page.click('[data-action="roadmap"]')
   await page.waitForSelector('[data-screen="roadmap"].is-active')
   if (!(await page.locator('.roadmap-quarter').count() === 32)) throw new Error('32-quarter roadmap did not render')
@@ -89,7 +85,7 @@ try {
   await page.waitForSelector('[data-screen="hud"].is-active')
 
   for (let quarter = 0; quarter < 3; quarter += 1) {
-    await page.click('[data-decision="volume"]')
+    await page.locator('[data-decision]').first().click()
     await page.click('[data-action="commit"]')
     await settleOverlays(page)
   }

@@ -60,6 +60,7 @@ export type CompanyState = {
   rivals: Rival[]
   rouletteSeed: number
   productDesign: ProductDesign
+  lastDecision?: DecisionId
   rivalMove: string
   reasons: string[]
   fabActionUsed: boolean
@@ -71,6 +72,8 @@ export type CompanyState = {
 
 export const CAMPAIGN_QUARTERS = 32
 export const EMERGENCY_CREDIT_LIMIT = -3000
+
+export type Achievement = { id: string; key: string; unlocked: boolean; value: string }
 
 export const STAGES: Stage[] = [
   { id: 'silicon', nameKey: 'stage.silicon', node: '180 nm', targetShare: 20, targetResearch: 30, pressure: 3, accent: '#F2B84B', challengeKey: 'stage.silicon.challenge', startQuarter: 1 },
@@ -87,6 +90,46 @@ const DECISION_EVENT_KEYS: Record<DecisionId, string> = {
   partnership: 'event.partnership',
   automation: 'event.automation',
   premium: 'event.premium',
+}
+
+const DECISION_CHAINS: Record<DecisionId, DecisionId[]> = {
+  precision: ['automation', 'premium', 'resilience', 'partnership'],
+  volume: ['partnership', 'automation', 'premium', 'precision'],
+  resilience: ['precision', 'partnership', 'automation', 'volume'],
+  partnership: ['volume', 'automation', 'premium', 'resilience'],
+  automation: ['precision', 'premium', 'volume', 'resilience'],
+  premium: ['volume', 'automation', 'precision', 'partnership'],
+}
+
+const DECISION_DESIGN_PRESETS: Record<DecisionId, Partial<ProductDesign>> = {
+  precision: { node: 'leading', cooling: 'advanced', power: 'efficient' },
+  volume: { node: 'mature', packaging: 'organic', memory: 'ddr' },
+  resilience: { node: 'mature', cooling: 'liquid', power: 'efficient' },
+  partnership: { architecture: 'chiplet', packaging: '2.5d', memory: 'unified' },
+  automation: { architecture: 'balanced', power: 'efficient', packaging: 'organic' },
+  premium: { architecture: 'chiplet', memory: 'hbm', cooling: 'advanced', packaging: '3d' },
+}
+
+export function availableDecisions(state: CompanyState): DecisionId[] {
+  if (!state.lastDecision) {
+    const opening: DecisionId[] = ['precision', 'volume', 'resilience', 'partnership']
+    const offset = (state.quarter - 1) % opening.length
+    return opening.map((_, index) => opening[(index + offset) % opening.length])
+  }
+  const chain = DECISION_CHAINS[state.lastDecision]
+  const offset = (state.quarter + state.research + state.marketShare) % chain.length
+  return chain.map((_, index) => chain[(index + offset) % chain.length])
+}
+
+export function achievements(state: CompanyState): Achievement[] {
+  return [
+    { id: 'first-quarter', key: 'achievement.firstQuarter', unlocked: state.quarter > 1, value: 'Q1' },
+    { id: 'market-maker', key: 'achievement.marketMaker', unlocked: state.marketShare >= 30, value: '30%' },
+    { id: 'research-frontier', key: 'achievement.researchFrontier', unlocked: state.research >= 60, value: '60%' },
+    { id: 'clean-line', key: 'achievement.cleanLine', unlocked: state.quality >= 85 && state.supply >= 70, value: '85/70' },
+    { id: 'rival-breaker', key: 'achievement.rivalBreaker', unlocked: state.rivalLead <= 4, value: '≤4 pts' },
+    { id: 'eight-year-run', key: 'achievement.eightYearRun', unlocked: state.quarter >= CAMPAIGN_QUARTERS, value: 'Q32' },
+  ]
 }
 
 const clamp = (value: number, min = 0, max = 100): number => Math.min(max, Math.max(min, value))
@@ -308,6 +351,7 @@ export function createCompany(): CompanyState {
     ],
     rouletteSeed: 17,
     productDesign: { ...DEFAULT_PRODUCT_DESIGN },
+    lastDecision: undefined,
     rivalMove: 'rival.quiet',
     reasons: [],
     fabActionUsed: false,
@@ -338,6 +382,8 @@ export function commitQuarter(current: CompanyState, decision: DecisionId): Quar
   next.momentum = 0
   next.reasons = []
   next.fabActionUsed = false
+  next.lastDecision = decision
+  next.productDesign = { ...next.productDesign, ...DECISION_DESIGN_PRESETS[decision] }
   next.lastEvent = DECISION_EVENT_KEYS[decision]
 
   if (next.campaignMode === 'campaign' || next.campaignMode === 'freeplay' || next.campaignMode === 'mastery') {
@@ -440,7 +486,8 @@ export function commitQuarter(current: CompanyState, decision: DecisionId): Quar
   rouletteEvent.apply(next, stage)
   next.lastEvent = rouletteEvent.key
   if (next.quarter % 3 === 0 && next.quarter < CAMPAIGN_QUARTERS) next.pendingEvent = { key: CHOICE_EVENTS[next.rouletteSeed % CHOICE_EVENTS.length], choices: ['choice-a', 'choice-b', 'choice-c'] }
-  if (next.quarter % 4 === 0 && next.campaignMode !== 'freeplay') next.pendingDesign = createChipChallenge(next.quarter)
+  // Product architecture is expressed through the four chained strategy cards.
+  // The old mandatory chip-design modal is intentionally no longer inserted here.
 
   next.cash = Math.round(next.cash)
   next.valuation = Math.round(next.valuation)
@@ -515,7 +562,7 @@ export type DecisionPreview = {
 
 export function decisionPreview(current: CompanyState, decision: DecisionId): DecisionPreview {
   const stage = currentStage(current)
-  const design = productDesignEffects(current.productDesign)
+  const design = productDesignEffects({ ...current.productDesign, ...DECISION_DESIGN_PRESETS[decision] })
   const preview: DecisionPreview = {
     cash: -design.cost + design.performance * 45 - design.heat * 25,
     share: Math.max(-2, Math.round((design.performance + design.compatibility - design.heat) / 12)),
