@@ -377,7 +377,13 @@ export class CeoUi {
     const target = (event.target as HTMLElement).closest<HTMLElement>('[data-action], [data-decision], [data-value], [data-setting], [data-page], [data-chip-kind], [data-fab-action], [data-fab-station]')
     if (!target) return
     if (target.dataset.fabStation) {
-      this.showFabConsole(target.dataset.fabStation)
+      this.fabConsoleKey = target.dataset.fabStation
+      if (window.matchMedia('(max-width: 800px)').matches) {
+        this.setHudPage(1)
+        this.hideFabConsole()
+      } else {
+        this.showFabConsole(target.dataset.fabStation)
+      }
       return
     }
     if (target.dataset.page) {
