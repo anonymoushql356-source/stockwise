@@ -70,6 +70,7 @@ try {
   await page.screenshot({ path: `${out}/01-title-en.png` })
   await page.click('[data-action="play"]')
   await page.waitForSelector('[data-screen="hud"].is-active')
+  if (!(await page.locator('.onboarding.is-visible').count())) throw new Error('first-time guide did not appear on the first HUD')
   if (!(await page.locator('.stage-rail .stage-node').count() === 5)) throw new Error('five-stage rail did not render')
   if (!(await page.locator('.decision-card').count() === 4)) throw new Error('four chained strategic choices did not render')
   if (!(await page.locator('.objective-strip').count())) throw new Error('current objective strip did not render')
@@ -95,8 +96,10 @@ try {
 
   for (let quarter = 0; quarter < 3; quarter += 1) {
     await page.locator('[data-decision]').first().click()
+    if (quarter === 0 && !(await page.locator('.onboarding.is-visible').count())) throw new Error('first-time guide dismissed before the first quarter completed')
     await page.click('[data-action="commit"]')
     if (!(await active(page, 'recap'))) throw new Error('post-quarter recap did not render')
+    if (quarter === 0 && await page.locator('.onboarding.is-visible').count()) throw new Error('first-time guide did not dismiss after the first quarter')
     if (!(await page.locator('[data-slot="recap-cash-delta"]').count())) throw new Error('cash recap impact did not render')
     if (!(await page.locator('[data-slot="recap-yield-delta"]').count())) throw new Error('yield recap impact did not render')
     if (!(await page.locator('[data-slot="recap-share-delta"]').count())) throw new Error('market-share recap impact did not render')

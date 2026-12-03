@@ -136,9 +136,9 @@ export class CeoUi {
 
   showFabConsole(key: string): void {
     if (this.screen !== 'hud') return
-    this.tutorialStep = 3
-    this.actions.settings({ tutorialDone: true })
-    this.root.querySelector<HTMLElement>('.onboarding')?.classList.remove('is-visible')
+    this.tutorialStep = Math.max(this.tutorialStep, 2)
+    this.root.dataset.tutorialStep = String(this.tutorialStep + 1)
+    if (!this.save.data.tutorialDone) this.renderTutorialCopy()
     this.fabConsoleKey = key
     if (window.matchMedia('(max-width: 800px)').matches) this.setHudPage(1)
     const console = this.root.querySelector<HTMLElement>('.fab-console')
@@ -270,6 +270,10 @@ export class CeoUi {
     this.setText('[data-slot="fab-status"]', state.fabActionUsed ? this.i18n.t('fab.used') : this.i18n.t('fab.ready'))
     this.root.querySelector<HTMLElement>('.run-state')!.textContent = this.i18n.t(state.phase === 'active' ? 'hud.live' : state.phase === 'complete' ? 'results.complete' : state.phase === 'won' ? 'results.won' : 'results.lost')
     if (previous && state.quarter > previous.quarter && this.screen === 'hud') {
+      if (!this.save.data.tutorialDone) {
+        this.actions.settings({ tutorialDone: true })
+        this.root.querySelector<HTMLElement>('.onboarding')?.classList.remove('is-visible')
+      }
       this.renderRecap(state, previous)
       this.show('recap')
       return
@@ -397,6 +401,9 @@ export class CeoUi {
     if (!target) return
     if (target.dataset.fabStation) {
       this.fabConsoleKey = target.dataset.fabStation
+      this.tutorialStep = Math.max(this.tutorialStep, 2)
+      this.root.dataset.tutorialStep = String(this.tutorialStep + 1)
+      if (!this.save.data.tutorialDone) this.renderTutorialCopy()
       if (window.matchMedia('(max-width: 800px)').matches) {
         this.setHudPage(1)
         this.hideFabConsole()
@@ -411,9 +418,9 @@ export class CeoUi {
     }
     const decision = target.dataset.decision as DecisionId | undefined
     if (decision) {
-      this.tutorialStep = 3
-      this.actions.settings({ tutorialDone: true })
-      this.root.querySelector<HTMLElement>('.onboarding')?.classList.remove('is-visible')
+      this.tutorialStep = Math.max(this.tutorialStep, 1)
+      this.root.dataset.tutorialStep = String(this.tutorialStep + 1)
+      if (!this.save.data.tutorialDone) this.renderTutorialCopy()
       this.actions.selectDecision(decision)
       return
     }
@@ -450,8 +457,7 @@ export class CeoUi {
     if (action === 'play') { this.actions.play(); this.show('hud') }
     else if (action === 'fab-toggle') this.toggleFabConsole()
     else if (action === 'tutorial-next') {
-      this.tutorialStep += 1
-      if (this.tutorialStep >= 3) this.actions.settings({ tutorialDone: true })
+      this.tutorialStep = Math.min(2, this.tutorialStep + 1)
       this.show('hud')
     }
     else if (action === 'resume-run') this.actions.resumeRun()
