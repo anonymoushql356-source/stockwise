@@ -105,3 +105,10 @@ The implementation is validated by typecheck, production build, the complete exi
 - Keep the intervention console hidden by default so it never covers the fabrication floor persistently.
 - Add a compact left-edge FAB toggle with touch-safe sizing; station taps and the toggle both open the same console, while the toggle or close control collapses it.
 - Place the expanded console beside the left toggle and verify desktop/mobile smoke behavior.
+
+## Motion and transition pass
+- Adapt the supplied AI Studio motion patch rather than replacing existing gameplay, Fab, recap, responsive, or Three.js behavior.
+- Add reduced-motion-aware pulse feedback for inspections, game start, Fab actions, quarter commits, and stage changes.
+- Add eased metric count-ups, directional metric pulses, decision-card cascades, modal/recap/event entrances, chart/meter transitions, stage-beacon motion, and reticle feedback.
+- Synchronize `data-reduced-motion` with the saved setting so CSS transitions and world animation are disabled together.
+- Validation complete: typecheck passed; full suite passed (87/87); production build passed; browser smoke passed; desktop and phone screenshots inspected; `git diff --check` passed.

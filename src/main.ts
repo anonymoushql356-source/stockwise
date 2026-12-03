@@ -61,6 +61,7 @@ async function boot(): Promise<void> {
     notice: key => ui?.notify(key),
     inspected: key => ui?.showFabConsole(key),
   })
+  game.reducedMotion = save.data.reducedMotion
   ui.update(game.state, game.mode, game.selectedDecision)
 
   const loop = new GameLoop({

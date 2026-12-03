@@ -131,3 +131,9 @@ The Live Fab now has explicit station controls in addition to 3D raycast inspect
 Each committed quarter now pauses on a compact board recap before the next decision, event, or end-state screen. The recap computes before/after deltas from authoritative state and shows cash, line yield/quality, and market-share impacts, including exact values on both sides of the change. The readout is localized, responsive, and covered by browser smoke checks.
 
 The Live Fab console is now hidden by default and controlled by a compact left-edge FAB toggle sized for touch. Tapping the toggle or a station opens the intervention panel beside it; tapping the toggle, close control, changing HUD pages, or completing an intervention hides the panel again, keeping the factory view unobstructed.
+
+## Adapted motion and transition pass
+
+The supplied AI Studio motion ideas were adapted into the existing runtime without replacing the authoritative game or Three.js world. Meaningful inspections, game start, Fab interventions, quarter commits, and stage changes now produce restrained 3D pulse/flash feedback; camera blending uses reusable targets and respects reduced motion. HUD metrics ease toward new values with directional card feedback, quarterly cards cascade only when their option set changes, and title, modal, recap, event, chart, stage-beacon, and reticle transitions use short industrial timing. The root UI synchronizes the persisted reduced-motion setting so CSS and Three.js behavior stay aligned.
+
+Validation for this pass: `pnpm typecheck`, `pnpm test` (87 tests), `pnpm build`, `pnpm smoke`, and `git diff --check` all pass. Desktop and phone smoke captures were inspected for layout stability, readable transitions, and the left-side Live Fab control.

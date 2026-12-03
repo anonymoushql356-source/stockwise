@@ -27,6 +27,10 @@ export class CeoWorld {
   private readonly pointer = new THREE.Vector2()
   private readonly heroFallback: THREE.Group
   private elapsed = 0
+  private pulse = 0
+  private stageFlash = 0
+  private readonly camTarget = new THREE.Vector3()
+  private readonly lookTarget = new THREE.Vector3(0, 3.4, 0)
   private targetAccent = COLORS.amber.clone()
   private currentAccent = COLORS.amber.clone()
   private designRotation = 0
@@ -66,6 +70,11 @@ export class CeoWorld {
   setStage(stageIndex: number, accent: string): void {
     this.targetAccent.set(accent)
     for (const [i, light] of this.stageLights.entries()) light.visible = i <= stageIndex
+  }
+
+  triggerPulse(strength = 1, stageChanged = false): void {
+    this.pulse = Math.min(1.6, this.pulse + strength)
+    if (stageChanged) this.stageFlash = 1
   }
 
   setDesignBay(active: boolean): void {
@@ -133,6 +142,8 @@ export class CeoWorld {
 
   update(dt: number, attract: boolean, activity = 0, reducedMotion = false): void {
     const motionDt = reducedMotion ? 0 : dt
+    this.pulse = Math.max(0, this.pulse - dt * 0.85)
+    this.stageFlash = Math.max(0, this.stageFlash - dt * 0.65)
     this.elapsed += motionDt
     this.currentAccent.lerp(this.targetAccent, Math.min(1, dt * 2.2))
     for (const belt of this.belts) belt.position.z = Math.sin(this.elapsed * 1.8 + belt.userData.phase) * 0.06
@@ -146,13 +157,15 @@ export class CeoWorld {
       const material = light.material as THREE.MeshStandardMaterial
       material.color.copy(this.currentAccent)
       material.emissive.copy(this.currentAccent)
-      material.emissiveIntensity = i < 3 ? 1.5 : 0.7
+      material.emissiveIntensity = (i < 3 ? 1.5 : 0.7) + this.stageFlash * 1.8 + this.pulse * 0.45
     })
     const t = attract ? this.elapsed * 0.055 : this.elapsed * 0.018
     const radius = attract ? 28 : 24
     const height = attract ? 13.5 : 11.5
-    if (!reducedMotion) this.camera.position.lerp(new THREE.Vector3(Math.sin(t) * radius, height + Math.sin(this.elapsed * 0.19) * 0.45, Math.cos(t) * radius), Math.min(1, dt * 1.8))
-    this.camera.lookAt(0, 3.4, 0)
+    this.camTarget.set(Math.sin(t) * radius, height + (reducedMotion ? 0 : Math.sin(this.elapsed * 0.19) * 0.45), Math.cos(t) * radius)
+    if (!reducedMotion) this.camera.position.lerp(this.camTarget, Math.min(1, dt * 1.8))
+    else this.camera.position.copy(this.camTarget)
+    this.camera.lookAt(this.lookTarget)
   }
 
   private buildHall(): void {

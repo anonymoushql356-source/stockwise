@@ -12,6 +12,8 @@ function formatMoneyDelta(value: number): string {
   return value > 0 ? `+${formatMoney(value)}` : value < 0 ? `−${formatMoney(Math.abs(value))}` : '—'
 }
 
+type MetricTween = { from: number; to: number; elapsed: number; duration: number; format: (value: number) => string; el: HTMLElement }
+
 export type CeoUiActions = {
   play(): void
   pause(): void
@@ -62,6 +64,8 @@ export class CeoUi {
   private swipeStartX = 0
   private tutorialStep = 0
   private fabConsoleKey = ''
+  private readonly metricTweens = new Map<string, MetricTween>()
+  private lastDecisionSignature = ''
 
   constructor(
     private readonly i18n: I18n,
@@ -162,7 +166,35 @@ export class CeoUi {
       this.noticeTimer -= dt
       if (this.noticeTimer <= 0) this.root.querySelector('.notice')?.classList.remove('show')
     }
+    for (const [key, tween] of this.metricTweens.entries()) {
+      tween.elapsed += dt
+      const progress = Math.min(1, tween.elapsed / tween.duration)
+      const eased = 1 - Math.pow(1 - progress, 3)
+      tween.el.textContent = tween.format(tween.from + (tween.to - tween.from) * eased)
+      if (progress >= 1) {
+        tween.el.textContent = tween.format(tween.to)
+        this.metricTweens.delete(key)
+      }
+    }
     if (this.currentState && this.currentMode === 'ended') this.root.querySelector('.run-state')!.textContent = this.i18n.t(this.currentState.phase === 'complete' ? 'results.complete' : this.currentState.phase === 'won' ? 'results.won' : 'results.lost')
+  }
+
+  private tweenMetric(slot: string, cardSelector: string, from: number | undefined, to: number, format: (value: number) => string, invertPulse = false): void {
+    const el = this.root.querySelector<HTMLElement>(`[data-slot="${slot}"]`)
+    if (!el) return
+    const card = this.root.querySelector<HTMLElement>(cardSelector)
+    if (card && from !== undefined && from !== to && !this.save.data.reducedMotion) {
+      const gained = invertPulse ? to < from : to > from
+      card.classList.remove('is-pulse-up', 'is-pulse-down')
+      void card.offsetWidth
+      card.classList.add(gained ? 'is-pulse-up' : 'is-pulse-down')
+    }
+    if (from === undefined || from === to || this.save.data.reducedMotion) {
+      this.metricTweens.delete(slot)
+      el.textContent = format(to)
+      return
+    }
+    this.metricTweens.set(slot, { from, to, elapsed: 0, duration: 0.42, format, el })
   }
 
   private renderState(state: CompanyState, selected: DecisionId, previous?: CompanyState): void {
@@ -171,10 +203,10 @@ export class CeoUi {
     this.setText('[data-slot="year-quarter"]', `Y${Math.ceil(state.quarter / 4)} · Q${((state.quarter - 1) % 4) + 1}`)
     this.setText('[data-slot="stage"]', this.i18n.t(stage.nameKey))
     this.setText('[data-slot="node"]', stage.node)
-    this.setText('[data-slot="cash"]', formatMoney(state.cash))
-    this.setText('[data-slot="valuation"]', formatMoney(state.valuation))
-    this.setText('[data-slot="share"]', `${state.marketShare}%`)
-    this.setText('[data-slot="rival"]', `${state.rivalLead} pts`)
+    this.tweenMetric('cash', '.cash-card', previous?.cash, state.cash, formatMoney)
+    this.tweenMetric('valuation', '.metric-grid .metric-card:nth-child(2)', previous?.valuation, state.valuation, formatMoney)
+    this.tweenMetric('share', '.metric-grid .metric-card:nth-child(3)', previous?.marketShare, state.marketShare, value => `${Math.round(value)}%`)
+    this.tweenMetric('rival', '.rival-card', previous?.rivalLead, state.rivalLead, value => `${Math.round(value)} pts`, true)
     this.setText('[data-slot="research"]', `${state.research}%`)
     this.setText('[data-slot="capacity"]', `${state.capacity}%`)
     this.setText('[data-slot="quality"]', `${state.quality}%`)
@@ -276,12 +308,15 @@ export class CeoUi {
     const options = availableDecisions(state)
     const active = options.includes(selected) ? selected : options[0]
     this.renderedDecision = active
+    const signature = `${state.quarter}:${options.join(',')}:${state.phase}`
+    const entering = signature !== this.lastDecisionSignature
+    this.lastDecisionSignature = signature
     rail.innerHTML = options.map((id, index) => {
       const decision = DECISIONS.find(item => item.id === id)!
       const preview = decisionPreview(state, id)
       const pro = preview.cash >= 0 ? `${this.i18n.t('hud.previewCash')} ${formatMoneyDelta(preview.cash)}` : `${this.i18n.t('hud.previewShare')} ${formatSigned(preview.share)}%`
       const con = preview.risk === 'cash' ? this.i18n.t('hud.risk.cash') : preview.risk === 'quality' ? this.i18n.t('hud.risk.quality') : this.i18n.t('hud.risk.supply')
-      return `<button data-nav class="decision-card ${id === active ? 'is-selected' : ''}" data-decision="${id}" aria-pressed="${id === active}" style="--decision-accent:${decision.color}"><span class="decision-index">0${index + 1}</span><strong>${this.i18n.t(decision.titleKey)}</strong><small>${this.i18n.t(decision.copyKey)}</small><div class="decision-design">${this.i18n.t(`decision.${id}.design`)}</div><div class="decision-preview"><span>${this.i18n.t('hud.previewCash')} ${formatMoneyDelta(preview.cash)}</span><span>${this.i18n.t('hud.previewShare')} ${formatSigned(preview.share)}%</span><span>${this.i18n.t('hud.previewResearch')} ${formatSigned(preview.research)}%</span></div><div class="decision-tradeoff"><b>${this.i18n.t('hud.pro')} ${pro}</b><em>${this.i18n.t('hud.con')} ${con}</em></div><i></i></button>`
+      return `<button data-nav class="decision-card ${id === active ? 'is-selected' : ''} ${entering ? 'is-entering' : ''}" data-decision="${id}" aria-pressed="${id === active}" style="--decision-accent:${decision.color};--card-index:${index}"><span class="decision-index">0${index + 1}</span><strong>${this.i18n.t(decision.titleKey)}</strong><small>${this.i18n.t(decision.copyKey)}</small><div class="decision-design">${this.i18n.t(`decision.${id}.design`)}</div><div class="decision-preview"><span>${this.i18n.t('hud.previewCash')} ${formatMoneyDelta(preview.cash)}</span><span>${this.i18n.t('hud.previewShare')} ${formatSigned(preview.share)}%</span><span>${this.i18n.t('hud.previewResearch')} ${formatSigned(preview.research)}%</span></div><div class="decision-tradeoff"><b>${this.i18n.t('hud.pro')} ${pro}</b><em>${this.i18n.t('hud.con')} ${con}</em></div><i></i></button>`
     }).join('')
   }
 
@@ -466,6 +501,7 @@ export class CeoUi {
     }
     const reduced = this.root.querySelector<HTMLButtonElement>('[data-setting="reducedMotion"]')
     reduced?.setAttribute('aria-pressed', String(d.reducedMotion))
+    this.root.dataset.reducedMotion = String(d.reducedMotion)
   }
 
   private translate(): void {

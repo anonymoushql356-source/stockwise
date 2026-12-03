@@ -30,6 +30,7 @@ export class CeoGame {
       if (this.mode !== 'playing') return
       const key = this.world.inspect(event.clientX, event.clientY, this.renderer.canvas.getBoundingClientRect())
       if (key) {
+        this.world.triggerPulse(0.45)
         this.hooks.inspected?.(key)
         this.hooks.notice(key)
       }
@@ -52,6 +53,7 @@ export class CeoGame {
     this.selectedDecision = 'precision'
     this.mode = 'playing'
     this.world.setStage(0, currentStage(this.state).accent)
+    this.world.triggerPulse(0.9)
     this.hooks.changed(this.state)
     this.hooks.notice('event.opening')
   }
@@ -105,6 +107,7 @@ export class CeoGame {
     const next = applyFabAction(this.state, action)
     if (next === this.state) return
     this.state = next
+    this.world.triggerPulse(0.75)
     if (this.state.phase !== 'active') this.mode = 'ended'
     this.hooks.changed(this.state)
     this.hooks.notice(this.state.lastEvent)
@@ -116,6 +119,7 @@ export class CeoGame {
     this.state = result.state
     this.selectedDecision = availableDecisions(this.state)[0] ?? 'precision'
     this.world.setStage(this.state.stageIndex, currentStage(this.state).accent)
+    this.world.triggerPulse(1, result.stageAdvanced)
     if (this.state.pendingDesign) {
       this.world.setDesignBay(true)
       this.world.setDesignBayComponents(this.state.pendingDesign.components)
