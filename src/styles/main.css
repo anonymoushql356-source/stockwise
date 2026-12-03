@@ -38,8 +38,14 @@
 @media (max-width:800px){
   .command-layout{inset:62px 0 148px;display:flex;flex-direction:column;overflow:hidden;contain:layout paint}
   .page-tabs{display:flex;flex:0 0 46px;align-items:stretch;gap:4px;padding:7px 10px;background:rgba(7,16,24,.98);border-bottom:1px solid var(--line);z-index:4}
-  .page-tabs button{flex:1;min-width:0;padding:8px 5px;border:1px solid var(--line);background:var(--panel);color:var(--muted);cursor:pointer;font:700 8px/1 var(--display);letter-spacing:.08em;text-transform:uppercase;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .page-tabs button[aria-pressed=true]{color:var(--void);background:var(--amber);border-color:var(--amber)}
+  .page-tabs button{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:6px;padding:6px 5px;border:1px solid var(--line);border-bottom:2px solid transparent;background:linear-gradient(180deg,rgba(18,35,44,.92),rgba(13,26,34,.92));color:var(--muted);cursor:pointer;font:700 8px/1 var(--display);letter-spacing:.08em;text-transform:uppercase;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;transition:color .16s ease,border-color .16s ease,background .16s ease,box-shadow .16s ease,transform .16s ease}
+  .page-tabs button:active{transform:translateY(1px)}
+  .page-tabs button:focus-visible{outline:2px solid var(--cyan);outline-offset:1px}
+  .page-tabs button[aria-pressed=true]{color:var(--void);background:var(--amber);border-color:var(--amber);border-bottom-color:var(--cyan);box-shadow:0 0 18px rgba(242,184,75,.18),inset 0 -3px 0 var(--cyan)}
+  .page-tabs button:not([aria-pressed=true]):hover{color:var(--text);border-color:rgba(78,216,208,.5);background:rgba(18,35,44,.98)}
+  .page-tabs .tab-icon{display:grid;place-items:center;flex:none;width:18px;height:18px;border:1px solid currentColor;border-radius:50%;font:700 11px/1 var(--display);letter-spacing:0}
+  .page-tabs button[data-page="1"] .tab-icon{border-radius:3px}
+  .page-tabs button[data-page="2"] .tab-icon{border-radius:2px}
   .command-pages{display:flex;flex:1;width:300%;min-height:0;overflow:visible;transition:transform .18s ease;will-change:transform;touch-action:pan-x;pointer-events:auto;}
   .hud-page{display:block;flex:0 0 33.333333%;width:33.333333%;min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain;contain:strict;touch-action:pan-y}
   .decision-rail,.market-rail{height:100%;overflow:visible;backdrop-filter:none}
