@@ -99,6 +99,18 @@ try {
     await page.locator('[data-decision]').first().click()
     if (quarter === 0 && !(await page.locator('.onboarding.is-visible').count())) throw new Error('first-time guide dismissed before the first quarter completed')
     await page.click('[data-action="commit"]')
+    if (!(await active(page, 'confirm'))) throw new Error('commit confirmation preview did not render')
+    for (const slot of ['cash', 'share', 'research', 'yield', 'risk']) {
+      if (!(await page.locator(`[data-slot="commit-${slot}"]`).count())) throw new Error(`commit preview ${slot} did not render`)
+    }
+    if (quarter === 0) {
+      await page.click('[data-action="cancel-commit"]')
+      if (!(await active(page, 'hud'))) throw new Error('commit preview cancel did not return to HUD')
+      await page.click('[data-action="commit"]')
+      if (!(await active(page, 'confirm'))) throw new Error('commit preview did not reopen after cancellation')
+    }
+    if (!(await page.locator('[data-slot="year-quarter"]').textContent()).includes(`Q${quarter + 1}`)) throw new Error('quarter advanced before commit confirmation')
+    await page.click('[data-action="confirm-commit"]')
     if (!(await active(page, 'recap'))) throw new Error('post-quarter recap did not render')
     if (quarter === 0 && await page.locator('.onboarding.is-visible').count()) throw new Error('first-time guide did not dismiss after the first quarter')
     if (!(await page.locator('[data-slot="recap-cash-delta"]').count())) throw new Error('cash recap impact did not render')

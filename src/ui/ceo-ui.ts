@@ -34,7 +34,7 @@ export type CeoUiActions = {
   settings(patch: Partial<SaveData>): void
 }
 
-export type CeoScreen = 'boot' | 'title' | 'hud' | 'roadmap' | 'design' | 'pause' | 'settings' | 'completion' | 'gameover' | 'event' | 'recap'
+export type CeoScreen = 'boot' | 'title' | 'hud' | 'roadmap' | 'design' | 'pause' | 'settings' | 'completion' | 'gameover' | 'event' | 'recap' | 'confirm'
 
 const DECISIONS: Array<{ id: DecisionId; titleKey: string; copyKey: string; color: string }> = [
   { id: 'precision', titleKey: 'decision.precision', copyKey: 'decision.precision.copy', color: '#82A9FF' },
@@ -316,6 +316,20 @@ export class CeoUi {
     this.setText('[data-slot="recap-event"]', this.i18n.t(state.lastEvent))
   }
 
+  private renderCommitPreview(): void {
+    if (!this.currentState) return
+    const preview = decisionPreview(this.currentState, this.renderedDecision)
+    const values: Array<[string, string]> = [
+      ['cash', formatMoneyDelta(preview.cash)],
+      ['share', formatSigned(preview.share) + '%'],
+      ['research', formatSigned(preview.research) + '%'],
+      ['yield', formatSigned(preview.quality) + '%'],
+    ]
+    for (const [key, value] of values) this.setText(`[data-slot="commit-${key}"]`, value)
+    const riskKey = preview.risk === 'cash' ? 'hud.risk.cash' : preview.risk === 'quality' ? 'hud.risk.quality' : 'hud.risk.supply'
+    this.setText('[data-slot="commit-risk"]', this.i18n.t(riskKey))
+  }
+
   private renderObjective(state: CompanyState, stage: ReturnType<typeof currentStage>): void {
     const shareProgress = Math.min(1, state.marketShare / stage.targetShare)
     const researchProgress = Math.min(1, state.research / stage.targetResearch)
@@ -477,7 +491,15 @@ export class CeoUi {
     else if (action === 'back-hud') this.show('hud')
     else if (action === 'pause') { this.actions.pause(); this.show('pause') }
     else if (action === 'resume') { this.actions.resume(); this.show('hud') }
-    else if (action === 'commit') this.actions.commit()
+    else if (action === 'commit') {
+      this.renderCommitPreview()
+      this.show('confirm')
+    }
+    else if (action === 'confirm-commit') {
+      this.show('hud')
+      this.actions.commit()
+    }
+    else if (action === 'cancel-commit') this.show('hud')
     else if (action === 'continue-recap') {
       if (!this.currentState) return
       if (this.currentState.phase === 'complete') this.show('completion')
@@ -526,6 +548,7 @@ export class CeoUi {
   private onKey(event: KeyboardEvent): void {
     if (event.code !== 'Escape' || this.screen === 'title' || this.screen === 'boot') return
     if (this.screen === 'settings') { this.input.consume('pause'); this.show(this.previousScreen); return }
+    if (this.screen === 'confirm') { this.show('hud'); return }
     if (this.screen === 'pause') { this.actions.resume(); this.show('hud') }
   }
 
@@ -564,6 +587,7 @@ export class CeoUi {
 <section class="screen screen-roadmap screen-modal" data-screen="roadmap"><div class="modal modal-wide roadmap-modal"><span class="eyebrow" data-i18n="roadmap.eyebrow"></span><h2 data-i18n="roadmap.title"></h2><p data-i18n="roadmap.copy"></p><div class="roadmap-timeline"></div><button data-nav class="btn" data-action="back-hud" data-i18n="menu.back"></button></div></section>
 <section class="screen screen-event" data-screen="event"><div class="modal event-modal"><span class="eyebrow" data-i18n="event.eyebrow"></span><h2 data-slot="event-title"></h2><p data-i18n="event.copy"></p><nav class="menu"><button data-nav class="btn" data-action="event-choice" data-choice="choice-a"><span data-i18n="event.choiceA"></span><small data-slot="event-delta-choice-a"></small></button><button data-nav class="btn" data-action="event-choice" data-choice="choice-b"><span data-i18n="event.choiceB"></span><small data-slot="event-delta-choice-b"></small></button><button data-nav class="btn" data-action="event-choice" data-choice="choice-c"><span data-i18n="event.choiceC"></span><small data-slot="event-delta-choice-c"></small></button></nav></div></section>
 <section class="screen screen-recap screen-modal" data-screen="recap"><div class="modal modal-wide recap-modal"><span class="eyebrow" data-i18n="recap.eyebrow"></span><h2 data-i18n="recap.title"></h2><p><span data-i18n="recap.quarterLabel"></span> <b data-slot="recap-quarter"></b></p><div class="recap-impact-grid"><article data-slot="recap-cash"><span data-i18n="recap.cash"></span><strong data-slot="recap-cash-delta">—</strong><small><b data-slot="recap-cash-from"></b> → <b data-slot="recap-cash-to"></b></small></article><article data-slot="recap-yield"><span data-i18n="recap.yield"></span><strong data-slot="recap-yield-delta">—</strong><small><b data-slot="recap-yield-from"></b> → <b data-slot="recap-yield-to"></b></small></article><article data-slot="recap-share"><span data-i18n="recap.share"></span><strong data-slot="recap-share-delta">—</strong><small><b data-slot="recap-share-from"></b> → <b data-slot="recap-share-to"></b></small></article></div><div class="recap-event"><span class="eyebrow" data-i18n="recap.event"></span><b data-slot="recap-event"></b></div><button data-nav class="btn btn-primary" data-action="continue-recap" data-i18n="recap.continue"></button></div></section>
+<section class="screen screen-confirm screen-modal" data-screen="confirm"><div class="modal modal-wide commit-preview-modal"><span class="eyebrow" data-i18n="commitPreview.eyebrow"></span><h2 data-i18n="commitPreview.title"></h2><p data-i18n="commitPreview.copy"></p><div class="commit-preview-grid"><article><span data-i18n="commitPreview.cash"></span><strong data-slot="commit-cash">—</strong></article><article><span data-i18n="commitPreview.share"></span><strong data-slot="commit-share">—</strong></article><article><span data-i18n="commitPreview.research"></span><strong data-slot="commit-research">—</strong></article><article><span data-i18n="commitPreview.yield"></span><strong data-slot="commit-yield">—</strong></article></div><div class="commit-preview-risk"><span data-i18n="commitPreview.risk"></span><b data-slot="commit-risk">—</b></div><nav class="menu"><button data-nav class="btn btn-primary" data-action="confirm-commit" data-i18n="commitPreview.confirm"></button><button data-nav class="btn" data-action="cancel-commit" data-i18n="commitPreview.cancel"></button></nav></div></section>
 <section class="screen screen-completion screen-modal" data-screen="completion"><div class="modal modal-wide completion-modal"><span class="eyebrow" data-i18n="results.eyebrow"></span><h2 data-i18n="results.complete"></h2><p data-i18n="results.completeCopy"></p><div class="campaign-score"><span data-i18n="results.score"></span><strong data-slot="campaign-score">0</strong></div><nav class="menu"><button data-nav class="btn btn-primary" data-action="freeplay" data-i18n="results.freeplay"></button><button data-nav class="btn" data-action="mastery" data-branch="gpu" data-i18n="mastery.gpu"></button><button data-nav class="btn" data-action="mastery" data-branch="cpu" data-i18n="mastery.cpu"></button><button data-nav class="btn" data-action="mastery" data-branch="motherboard" data-i18n="mastery.motherboard"></button><button data-nav class="btn" data-action="mastery" data-branch="ai" data-i18n="mastery.ai"></button></nav></div></section>
 <section class="screen screen-gameover screen-modal" data-screen="gameover"><div class="modal"><span class="eyebrow" data-i18n="results.eyebrow"></span><h2 data-i18n="results.lost"></h2><p data-i18n="results.lossCopy"></p><div class="loss-reason"><span data-i18n="results.killedBy"></span><strong data-slot="loss-reason"></strong></div><nav class="menu"><button data-nav class="btn btn-primary" data-action="retry" data-i18n="results.retry"></button><button data-nav class="btn" data-action="quit" data-i18n="menu.quit"></button></nav></div></section>
 <section class="screen screen-pause screen-modal" data-screen="pause"><div class="modal"><span class="eyebrow" data-i18n="hud.command"></span><h2 data-i18n="pause.title"></h2><p data-i18n="pause.copy"></p><nav class="menu"><button data-nav class="btn btn-primary" data-action="resume" data-i18n="menu.resume"></button><button data-nav class="btn" data-action="settings" data-i18n="menu.settings"></button><button data-nav class="btn" data-action="quit" data-i18n="menu.quit"></button></nav></div></section>
