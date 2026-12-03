@@ -73,6 +73,7 @@ try {
   if (!(await page.locator('.onboarding.is-visible').count())) throw new Error('first-time guide did not appear on the first HUD')
   if (!(await page.locator('.stage-rail .stage-node').count() === 5)) throw new Error('five-stage rail did not render')
   if (!(await page.locator('.decision-card').count() === 4)) throw new Error('four chained strategic choices did not render')
+  if (await page.locator('.decision-card .decision-best-for').count() !== 4) throw new Error('decision Best for labels did not render')
   if (!(await page.locator('.objective-strip').count())) throw new Error('current objective strip did not render')
   if (!(await page.locator('[data-slot="objective-title"]').textContent()).trim()) throw new Error('current objective title did not render')
   if (!(await page.locator('[data-slot="objective-bar"]').count())) throw new Error('current objective progress bar did not render')

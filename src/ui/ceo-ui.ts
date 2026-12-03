@@ -45,6 +45,15 @@ const DECISIONS: Array<{ id: DecisionId; titleKey: string; copyKey: string; colo
   { id: 'premium', titleKey: 'decision.premium', copyKey: 'decision.premium.copy', color: '#FF8A5B' },
 ]
 
+const DECISION_BEST_FOR: Record<DecisionId, string> = {
+  precision: 'decision.bestForResearch',
+  volume: 'decision.bestForCashShare',
+  resilience: 'decision.bestForSupply',
+  partnership: 'decision.bestForAccess',
+  automation: 'decision.bestForCapacity',
+  premium: 'decision.bestForPerformance',
+}
+
 const EVENT_DELTAS: Record<EventChoiceId, string> = {
   'choice-a': 'event.choiceA.detail',
   'choice-b': 'event.choiceB.detail',
@@ -339,7 +348,7 @@ export class CeoUi {
       const preview = decisionPreview(state, id)
       const pro = preview.cash >= 0 ? `${this.i18n.t('hud.previewCash')} ${formatMoneyDelta(preview.cash)}` : `${this.i18n.t('hud.previewShare')} ${formatSigned(preview.share)}%`
       const con = preview.risk === 'cash' ? this.i18n.t('hud.risk.cash') : preview.risk === 'quality' ? this.i18n.t('hud.risk.quality') : this.i18n.t('hud.risk.supply')
-      return `<button data-nav class="decision-card ${id === active ? 'is-selected' : ''} ${entering ? 'is-entering' : ''}" data-decision="${id}" aria-pressed="${id === active}" style="--decision-accent:${decision.color};--card-index:${index}"><span class="decision-index">0${index + 1}</span><strong>${this.i18n.t(decision.titleKey)}</strong><small>${this.i18n.t(decision.copyKey)}</small><div class="decision-design">${this.i18n.t(`decision.${id}.design`)}</div><div class="decision-preview"><span>${this.i18n.t('hud.previewCash')} ${formatMoneyDelta(preview.cash)}</span><span>${this.i18n.t('hud.previewShare')} ${formatSigned(preview.share)}%</span><span>${this.i18n.t('hud.previewResearch')} ${formatSigned(preview.research)}%</span></div><div class="decision-tradeoff"><b>${this.i18n.t('hud.pro')} ${pro}</b><em>${this.i18n.t('hud.con')} ${con}</em></div><i></i></button>`
+      return `<button data-nav class="decision-card ${id === active ? 'is-selected' : ''} ${entering ? 'is-entering' : ''}" data-decision="${id}" aria-pressed="${id === active}" style="--decision-accent:${decision.color};--card-index:${index}"><span class="decision-index">0${index + 1}</span><strong>${this.i18n.t(decision.titleKey)}</strong><small>${this.i18n.t(decision.copyKey)}</small><div class="decision-best-for"><span>${this.i18n.t('hud.bestFor')}</span><b>${this.i18n.t(DECISION_BEST_FOR[id])}</b></div><div class="decision-design">${this.i18n.t(`decision.${id}.design`)}</div><div class="decision-preview"><span>${this.i18n.t('hud.previewCash')} ${formatMoneyDelta(preview.cash)}</span><span>${this.i18n.t('hud.previewShare')} ${formatSigned(preview.share)}%</span><span>${this.i18n.t('hud.previewResearch')} ${formatSigned(preview.research)}%</span></div><div class="decision-tradeoff"><b>${this.i18n.t('hud.pro')} ${pro}</b><em>${this.i18n.t('hud.con')} ${con}</em></div><i></i></button>`
     }).join('')
   }
 
