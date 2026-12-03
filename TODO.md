@@ -100,3 +100,8 @@ The implementation is validated by typecheck, production build, the complete exi
 - Show exact cash, line-yield/quality, and market-share deltas with before → after values, color-coded for gains and losses.
 - Keep the recap handoff compatible with quarter events, Q32 completion, bankruptcy, mobile layouts, and both localization catalogs.
 - Validate recap visibility and continuation in browser smoke; localization catalogs now contain 278 matching keys.
+
+## Live Fab toggle correction
+- Keep the intervention console hidden by default so it never covers the fabrication floor persistently.
+- Add a compact left-edge FAB toggle with touch-safe sizing; station taps and the toggle both open the same console, while the toggle or close control collapses it.
+- Place the expanded console beside the left toggle and verify desktop/mobile smoke behavior.

@@ -261,8 +261,9 @@
   "fab.used": "INTERVENTION SPENT THIS QUARTER",
   "fab.calibrate": "Calibrate metrology",
   "fab.reroute": "Reroute a lot",
-  "fab.expedite": "Expedite packaging",
-  "chip.collapse": "Minimize tray"
+  "fab.expedite": "Expedite packaging"
+  ,"fab.toggle": "FAB"
+  ,"chip.collapse": "Minimize tray"
   ,"achievement.firstQuarter": "First quarter cleared"
   ,"achievement.marketMaker": "Market maker"
   ,"achievement.researchFrontier": "Research frontier"

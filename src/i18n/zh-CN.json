@@ -262,6 +262,7 @@
   "fab.calibrate": "校准计量设备",
   "fab.reroute": "重排一批晶圆",
   "fab.expedite": "加急封装",
+  "fab.toggle": "晶圆厂",
   "chip.collapse": "收起面板",
   "achievement.firstQuarter": "完成首季",
   "achievement.marketMaker": "市场塑造者",
