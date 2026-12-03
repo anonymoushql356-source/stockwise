@@ -86,9 +86,9 @@
 .brand-mark::after,.boot-mark::after{content:'';position:absolute;right:-5px;bottom:-5px;width:7px;height:7px;background:var(--amber);border:2px solid var(--void);border-radius:50%}
 .boot-mark{animation:tech-pulse 2.8s ease-in-out infinite}.boot-mark::first-letter{transform:none}
 .decision-cards{grid-template-columns:1fr 1fr}.decision-card{min-height:116px}.decision-tradeoff{grid-column:2;display:flex;flex-direction:column;gap:3px;margin-top:3px;font:700 8px/1.1 var(--display);letter-spacing:.05em;text-transform:uppercase}.decision-tradeoff b{color:var(--cyan);font-weight:700}.decision-tradeoff em{color:var(--amber);font-style:normal;font-weight:700}
-.fab-stations{position:absolute;z-index:3;top:58px;right:22px;display:flex;gap:5px}.fab-stations button{padding:7px 8px;border:1px solid rgba(78,216,208,.38);background:rgba(7,16,24,.72);color:var(--cyan);cursor:pointer;font:700 8px/1 var(--display);letter-spacing:.08em}.fab-stations button:hover,.fab-stations button:focus-visible{background:var(--cyan);color:var(--void);outline:none}.fab-console.is-visible{animation:fab-deploy .22s ease both}
+.fab-stations{position:absolute;z-index:3;top:58px;right:22px;display:flex;gap:5px}.fab-stations button{display:flex;align-items:center;gap:6px;padding:7px 8px;border:1px solid rgba(78,216,208,.38);background:rgba(7,16,24,.72);color:var(--cyan);cursor:pointer;font:700 8px/1 var(--display);letter-spacing:.08em}.fab-station .fab-hotspot{display:block;width:6px;height:6px;flex:none;border-radius:50%;background:var(--amber);box-shadow:0 0 0 3px rgba(242,184,75,.12),0 0 9px rgba(242,184,75,.42);animation:fab-hotspot-pulse 3.8s ease-in-out infinite}.fab-station:nth-child(2) .fab-hotspot{animation-delay:.8s}.fab-station:nth-child(3) .fab-hotspot{animation-delay:1.6s}.fab-stations button:hover,.fab-stations button:focus-visible{background:var(--cyan);color:var(--void);outline:none}.fab-stations button:hover .fab-hotspot,.fab-stations button:focus-visible .fab-hotspot{background:var(--void);box-shadow:0 0 0 3px rgba(7,16,24,.16),0 0 9px rgba(7,16,24,.4)}.fab-console.is-visible{animation:fab-deploy .22s ease both}
 .achievement-strip{grid-column:1 / -1;display:flex;gap:6px;overflow:hidden;margin-top:3px}.achievement{display:flex;align-items:center;gap:5px;min-width:0;padding:5px 7px;border:1px solid var(--line);background:rgba(18,35,44,.55);opacity:.35;color:var(--muted);font:700 8px/1 var(--display);letter-spacing:.05em;text-transform:uppercase}.achievement b{color:var(--text);font-size:9px}.achievement small{max-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.achievement.is-unlocked{opacity:1;border-color:rgba(242,184,75,.45);color:var(--amber)}.achievement.is-unlocked b{color:var(--amber)}.achievement.is-new{animation:achievement-unlock .8s cubic-bezier(.2,.8,.2,1) both}
-@keyframes tech-pulse{50%{box-shadow:inset 0 0 0 1px rgba(78,216,208,.3),0 0 28px rgba(78,216,208,.3)}}@keyframes fab-deploy{from{opacity:0;transform:translateY(12px) scale(.98)}to{opacity:1;transform:none}}@keyframes achievement-unlock{0%{opacity:0;transform:translateY(8px) scale(.92)}65%{opacity:1;transform:translateY(-2px) scale(1.03)}100%{opacity:1;transform:none}}
+@keyframes tech-pulse{50%{box-shadow:inset 0 0 0 1px rgba(78,216,208,.3),0 0 28px rgba(78,216,208,.3)}}@keyframes fab-deploy{from{opacity:0;transform:translateY(12px) scale(.98)}to{opacity:1;transform:none}}@keyframes fab-hotspot-pulse{0%,100%{opacity:.62;transform:scale(.88);box-shadow:0 0 0 3px rgba(242,184,75,.1),0 0 7px rgba(242,184,75,.28)}50%{opacity:1;transform:scale(1.14);box-shadow:0 0 0 5px rgba(242,184,75,.16),0 0 12px rgba(242,184,75,.52)}}@keyframes achievement-unlock{0%{opacity:0;transform:translateY(8px) scale(.92)}65%{opacity:1;transform:translateY(-2px) scale(1.03)}100%{opacity:1;transform:none}}
 @media(max-width:800px){.fab-stations{top:48px;left:12px;right:12px;justify-content:space-between}.fab-stations button{min-height:36px}.decision-card{min-height:132px}.achievement-strip{overflow-x:auto;scrollbar-width:none}.achievement-strip::-webkit-scrollbar{display:none}}
 @media(max-width:560px){.decision-cards{grid-template-columns:1fr 1fr}.decision-card{min-height:145px;padding:10px 8px}.decision-card strong{font-size:10px}.decision-card small{font-size:9px}.decision-preview,.decision-tradeoff{font-size:7px}.fab-stations{top:44px}.fab-stations button{font-size:7px;padding:6px 5px}.achievement small{display:none}}
 .fab-console{visibility:hidden}.fab-console.is-visible{visibility:visible}
@@ -103,6 +103,12 @@
   animation-duration: .01ms !important;
   animation-iteration-count: 1 !important;
   transition-duration: .01ms !important;
+}
+#ui[data-reduced-motion="true"] .fab-station .fab-hotspot {
+  animation: none !important;
+  opacity: .62;
+  transform: none;
+  box-shadow: 0 0 0 3px rgba(242,184,75,.1), 0 0 7px rgba(242,184,75,.28);
 }
 
 .title-grid { animation: grid-drift 28s linear infinite; }
